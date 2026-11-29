@@ -195,3 +195,28 @@ Alasannya menyamakan dengan `origin/main` (commit "remove local model support") 
 `BRONE_LOCAL_*` tidak berlaku, dan unit `brone-v4-llm` dihapus (unit `brone-v4-rerank` ikut dibersihkan). Saat
 cloud gagal atau offline, pertanyaan yang butuh LLM ditolak sopan dan tidak lagi dijawab model lokal; pertanyaan
 FAQ dan obrolan tetap tidak terpengaruh. Catatan 20 Nov di atas ("offline -> langsung LLM lokal") tidak berlaku lagi.
+
+## Bron lebih ramah dan 9 ekspresi GUI (29 Nov 2026)
+
+- **Cerita pengunjung bukan pertanyaan.** "Saya habis wisuda loh" dulu ditolak gerbang RAG (chunk wisuda 0,55) lalu
+  bergantung pada LLM obrolan; tanpa internet Bron hanya minta maaf. "Aku baru diterima di UB" masuk RAG chunk jumlah
+  mahasiswa, dan "aku lagi sakit" cocok ke obrolan "bosan" (0,81). Kini `smalltalk.yaml` punya 12 entri cerita/kabar
+  pengunjung (wisuda, diterima, tidak lolos, ulang tahun, lulus ujian, prestasi, sakit, kehilangan, kaget, teguran
+  keras, dll.) yang dijawab tanpa LLM. Yang tidak ada di daftar ditangani LLM: `CHAT_PROMPT` menggolongkan cerita
+  pengunjung sebagai obrolan, dan `SYSTEM_PROMPT` aturan 6 meminta `answerable: false` agar cerita yang lolos gerbang
+  RAG ikut dialihkan ke obrolan, bukan dijawab dengan fakta.
+- **"X belajar apa"** ditambahkan ke variasi FAQ prodi semua fakultas (`build_kb.py`); jawabannya daftar prodi
+  karena KB belum memuat kurikulum.
+- **Ekspresi mengikuti dokumen tim GUI** (`expressions.py`): LLM dan `smalltalk.yaml` memilih dari 7 ekspresi
+  (`idle`, `happy`, `happier`, `sad`, `cry`, `shock`, `confused`); `timeout` dikirim sistem saat LLM gagal (route
+  `gagal_llm` dan mesin jawaban error, bersama stage `error`/`llm`). Penolakan "Bron belum punya informasi" dan
+  "kontrol gerakan belum aktif" kini `sad` (dulu `neutral`). Diuji lokal dengan bge-m3 (sentence-transformers):
+  40 kueri, pertanyaan info lama (wisuda, SNBT, beasiswa, IPI, dies natalis) tetap ke FAQ/RAG.
+- **Aturan ekspresi dari literatur** (PDF di `BRONE TALK/PAPER integrasi GUI X BRONE TALK`, di luar repo).
+  Ekspresi = emosi Bron saat mengucapkan jawabannya sendiri dan harus selaras dengan isi jawaban; senyum saat minta maaf
+  dibaca sarkas, wajah netral dinilai pantas (Mishra dkk. 2023), jadi LLM diminta memilih `idle` bila ragu. Kepribadian
+  Bron (ramah, ceria, empatik) disebut eksplisit di prompt (FurChat, Cherakara dkk. 2023; robot agreeable paling
+  memancing empati: Designing Empathetic Companions 2025), sehingga nada dasar jawaban informasi `happy`; `cry` dan
+  `shock` dipakai hemat. FAQ boleh punya field `ekspresi` di `knowledge.yaml` (contoh `semester-ganjil` "belum ada
+  informasinya" -> `sad`); `tests/test_expressions.py` menolak jawaban tetap berisi permintaan maaf yang berekspresi
+  `happy`/`happier`.

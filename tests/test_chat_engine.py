@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from brone_talk import expressions as expr
 from brone_talk import messages
 from brone_talk.config import Settings
 from brone_talk.engine.answer import AnswerEngine, EngineConfig, is_motion_command
@@ -25,7 +26,7 @@ class SmalltalkFile(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         for r in self.rows:
             self.assertTrue(r["q"] and r["jawaban"] and all(r["jawaban"]), r["id"])
-            self.assertIn(r["ekspresi"], {"happy", "neutral", "sad", "excited", "confused"}, r["id"])
+            self.assertIn(r["ekspresi"], expr.SPOKEN, r["id"])
 
     def test_answers_hold_no_numbers(self):
         # fakta (angka, tanggal) hanya boleh ada di knowledge.yaml

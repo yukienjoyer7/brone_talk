@@ -61,7 +61,7 @@ Telemetri tiap tahap -> MQTT Jetson (192.168.100.2:1883)
 | `faq.jsonl` | 141 FAQ, 659 variasi pertanyaan (60 FAQ dibangkitkan otomatis), dengan `berlaku_hingga`, entitas, dan guard |
 | `chunks.jsonl` | 232 potongan dokumen untuk RAG |
 | `knowledge.yaml` | sumber KB (95 KB teks), dibangun dengan `build_kb.py` |
-| `smalltalk.yaml` | 43 entri obrolan tetap (jawaban acak, ekspresi, tanya-balik) |
+| `smalltalk.yaml` | 55 entri obrolan tetap (jawaban acak, ekspresi, tanya-balik) |
 | `data/` | `ipi_2026.csv`, `ukt_mandiri_2026.csv` |
 
 FAQ dan chunk yang lewat `berlaku_hingga` otomatis tidak dipakai. Saat ini satu FAQ kedaluwarsa:

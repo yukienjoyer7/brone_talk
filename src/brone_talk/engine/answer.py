@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 
+from brone_talk import expressions as expr
 from brone_talk.config import validate_engine_mode
 from brone_talk.engine.util import norm_text
 from brone_talk.engine.context import FollowUpContext
@@ -42,7 +43,6 @@ _MOTION_QUESTION_RE = re.compile(
     r"\b(bisa|dapat|mampu|apakah|\w+kah|apa|siapa|mana|dimana|kemana|berapa|kapan|gimana|bagaimana"
     r"|kenapa|mengapa|lewat)\b", re.I)
 
-_EXPRESSIONS = {"happy", "neutral", "sad", "excited", "confused"}
 
 # permintaan hiburan tidak pernah dikarang LLM: kata kunci -> id entri di kb/smalltalk.yaml
 _FUN_REQUESTS = [
@@ -68,8 +68,8 @@ def is_motion_command(text: str) -> bool:
 
 
 def _expression(value: Any, default: str) -> str:
-    expression = str(value or default).lower()
-    return expression if expression in _EXPRESSIONS else default
+    """Ekspresi pilihan LLM -> nama BroneGUI yang sah (lihat brone_talk/expressions.py)."""
+    return expr.normalize(value, default)
 
 
 @dataclass
@@ -223,7 +223,7 @@ class AnswerEngine:
         LLM memilah jenis ucapan; jawaban obrolan tidak boleh memuat nama/angka yang tidak ada di ucapan.
         """
         if not self.cfg.chat_llm or self.cfg.mode == "faq":
-            return self._result(refusal_route, MSG_NO_INFO, "neutral", rec, t0)
+            return self._result(refusal_route, MSG_NO_INFO, expr.SAD, rec, t0)
         user = f"UCAPAN: {text}"
         if replying_to:
             user = f"BRON SEBELUMNYA BERKATA: {replying_to}\n{user}"
@@ -232,23 +232,23 @@ class AnswerEngine:
         if errors:
             rec["chat_errors"] = errors
         if parsed is None:
-            return self._result(refusal_route, MSG_NO_INFO, "neutral", rec, t0)
+            return self._result(refusal_route, MSG_NO_INFO, expr.SAD, rec, t0)
         kind = str(parsed.get("jenis", "")).lower()
         response = str(parsed.get("response", "")).strip()
         rec["chat_kind"] = kind
         if kind == "abaikan":
-            return self._result("abaikan", "", "neutral", rec, t0)
+            return self._result("abaikan", "", expr.IDLE, rec, t0)
         if kind != "obrolan" or not response:
-            return self._result(refusal_route, MSG_NO_INFO, "neutral", rec, t0)
+            return self._result(refusal_route, MSG_NO_INFO, expr.SAD, rec, t0)
         problems = grounding_problems(response, "", text)
         if problems:
             rec["grounding"] = problems
             rec["llm_response"] = response
-            return self._result("tolak_grounding_obrolan", MSG_CHAT_FALLBACK, "happy", rec, t0)
+            return self._result("tolak_grounding_obrolan", MSG_CHAT_FALLBACK, expr.HAPPY, rec, t0)
         response = _SELF_RE.sub("Bron", response)
         ask_back = bool(parsed.get("tanya_balik")) and response.endswith("?") and not replying_to
         return self._result(f"obrolan_{rec['chat_llm']['backend']}", response,
-                            _expression(parsed.get("expression"), "happy"), rec, t0, ask_back)
+                            _expression(parsed.get("expression"), expr.HAPPY), rec, t0, ask_back)
 
     def answer(self, text: str, stt: dict | None = None, replying_to: str = "") -> dict:
         """Jawab satu ucapan; pertanyaan lanjutan yang belum lengkap dilengkapi dulu dari satu giliran sebelumnya."""
@@ -275,7 +275,7 @@ class AnswerEngine:
         if replying_to:
             rec["replying_to"] = replying_to
         if len(norm_text(text)) < 2:
-            return self._result("tidak_dimengerti", MSG_NOT_UNDERSTOOD, "confused", rec, t0)
+            return self._result("tidak_dimengerti", MSG_NOT_UNDERSTOOD, expr.CONFUSED, rec, t0)
 
         qvec = self.embedder.embed([text])[0]
         rec["embed_ms"] = round((time.perf_counter() - t0) * 1000)
@@ -284,9 +284,9 @@ class AnswerEngine:
             return fixed
         # permintaan gerakan dicek setelah FAQ, supaya "kamu bisa melambai?" dijawab FAQ
         if is_motion_command(text):
-            return self._result("gerakan", MSG_MOTION, "neutral", rec, t0)
+            return self._result("gerakan", MSG_MOTION, expr.SAD, rec, t0)
         if self.cfg.mode == "faq":
-            return self._result("tolak_mode_faq", MSG_NO_INFO, "neutral", rec, t0)
+            return self._result("tolak_mode_faq", MSG_NO_INFO, expr.SAD, rec, t0)
         return self._rag_answer(text, qvec, replying_to, rec, t0)
 
     def _fixed_answer(self, text: str, qvec: Any, stt: dict | None, replying_to: str,
@@ -318,7 +318,7 @@ class AnswerEngine:
             rec["faq"] = {"id": hit.faq["id"], "score": round(hit.score, 4), "matched": hit.matched,
                           "margin": round(hit.margin, 4), "rejected": hit.rejected}
             self.prev_question = text
-            return self._result("faq", hit.faq["a"], "happy", rec, t0)
+            return self._result("faq", hit.faq["a"], expr.normalize(hit.faq.get("ekspresi"), expr.HAPPY), rec, t0)
         return None
 
     def _rag_answer(self, text: str, qvec: Any, replying_to: str, rec: dict, t0: float) -> dict:
@@ -343,11 +343,11 @@ class AnswerEngine:
             rec["llm_errors"] = errors
         if parsed is None:
             if errors and all("JSON" not in e for e in errors):
-                return self._result("gagal_llm", MSG_SERVICE_DOWN, "confused", rec, t0)
-            return self._result("tidak_dimengerti", MSG_NOT_UNDERSTOOD, "confused", rec, t0)
+                return self._result("gagal_llm", MSG_SERVICE_DOWN, expr.TIMEOUT, rec, t0)
+            return self._result("tidak_dimengerti", MSG_NOT_UNDERSTOOD, expr.CONFUSED, rec, t0)
 
         if parsed.get("abaikan") is True:  # 20 Nov 2026: obrolan latar / bukan untuk Bron -> diam
-            return self._result("abaikan", "", "neutral", rec, t0)
+            return self._result("abaikan", "", expr.IDLE, rec, t0)
         response = str(parsed.get("response", "")).strip()
         if parsed.get("answerable") is False or not response:
             return self._chat_or_refuse(text, replying_to, "tolak_llm", rec, t0)
@@ -356,10 +356,10 @@ class AnswerEngine:
             if problems:
                 rec["grounding"] = problems
                 rec["llm_response"] = response
-                return self._result("tolak_grounding", MSG_NO_INFO, "neutral", rec, t0)
+                return self._result("tolak_grounding", MSG_NO_INFO, expr.SAD, rec, t0)
         self.prev_question = text
         return self._result(f"llm_{rec['llm']['backend']}", response,
-                            _expression(parsed.get("expression"), "neutral"), rec, t0)
+                            _expression(parsed.get("expression"), expr.HAPPY), rec, t0)
 
     def _context(self, ranked: list[tuple[int, float]]) -> str:
         """Gabungan chunk teratas, dibatasi context_chunks dan context_chars (chunk pertama selalu masuk)."""

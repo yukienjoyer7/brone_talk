@@ -252,6 +252,8 @@ def main(check_only: bool = False) -> int:
             "a": clean(q["a"]), "sumber": src_urls(q.get("sumber"), where),
             "berlaku_hingga": q.get("berlaku_hingga"), "entitas": None if entitas == "bebas" else entitas,
             "guard": {None: "umum", "bebas": "bebas"}.get(entitas, "longgar"), "otomatis": False,
+            # 29 Nov 2026: ekspresi wajah selaras isi jawaban (mis. "belum ada informasinya" -> sad); default happy
+            **({"ekspresi": q["ekspresi"]} if q.get("ekspresi") else {}),
         })
 
     # --- FAQ otomatis per fakultas (dekan, program studi, lokasi) dari data fakultas
@@ -274,7 +276,9 @@ def main(check_only: bool = False) -> int:
             faqs.append({**base, "id": f"dekan-{s.lower()}", "q": f"Siapa dekan {nama}?", "variasi": var,
                          "a": f"Dekan {nama} adalah {clean(strip_degrees(fk['dekan'])).rstrip('.')}."})
         var = [f"jurusan apa saja di {s}", f"{nama} punya prodi apa saja", f"prodi di {s} apa saja",
-               f"di {s} ada jurusan apa", f"kalau kuliah di {nama} bisa ambil jurusan apa"]
+               f"di {s} ada jurusan apa", f"kalau kuliah di {nama} bisa ambil jurusan apa",
+               # 29 Nov 2026: "fakultas ilmu komputer belajar apa" -> daftar prodi (KB belum punya kurikulum)
+               f"{nama} belajar apa", f"di {s} belajar apa saja", f"kuliah di {s} belajarnya apa"]
         var += [f"jurusan di {x} apa saja" for x in lamas]
         faqs.append({**base, "id": f"prodi-{s.lower()}", "q": f"Apa saja program studi di {nama}?", "variasi": var,
                      "a": f"Program studi di {nama}: {clean(fk['prodi']).rstrip('.')}."})

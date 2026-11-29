@@ -173,12 +173,14 @@ obrolan:
     variasi: [kamu agamanya apa, kamu percaya tuhan, kamu sholat]
     jawaban:
       - Bron robot, jadi tidak beragama. Tapi Bron menghormati semua orang.
+    ekspresi: idle
 
   - id: politik
     q: Kamu pilih siapa di pemilu?
     variasi: [kamu dukung partai apa, presiden yang bagus siapa, pendapatmu tentang pemerintah]
     jawaban:
       - Bron netral dan nggak ikut urusan politik, hehe. Bron fokus membantu info tentang UB saja.
+    ekspresi: idle
 
   # ------------------------------------------------------------------ pujian, ejekan, perasaan pengunjung
   - id: pujian
@@ -187,6 +189,7 @@ obrolan:
     jawaban:
       - Terima kasih! Bron jadi tambah semangat.
       - Wah, makasih banyak! Kamu juga keren.
+    ekspresi: happier
 
   - id: ejekan
     q: Kamu bodoh, Bron.
@@ -200,12 +203,14 @@ obrolan:
     variasi: [aku suka kamu, I love you, aku cinta kamu, love you Bron]
     jawaban:
       - Wah, terima kasih! Bron juga senang sekali ketemu kamu.
+    ekspresi: happier
 
   - id: kangen
     q: Aku kangen kamu, Bron.
     variasi: [kangen Bron, aku rindu kamu, miss you]
     jawaban:
       - Bron juga kangen! Senang kamu datang lagi.
+    ekspresi: happier
 
   - id: teman
     q: Mau jadi temanku?
@@ -243,7 +248,106 @@ obrolan:
     variasi: [aku senang, aku bahagia, hari ini menyenangkan]
     jawaban:
       - Ikut senang! Semoga harimu terus menyenangkan.
-    ekspresi: excited
+    ekspresi: happier
+
+  # ------------------------------------------------------------------ cerita dan kabar pengunjung (29 Nov 2026)
+  # Pengunjung bercerita tentang dirinya, bukan bertanya. Dulu ucapan seperti "saya habis wisuda loh" masuk RAG
+  # (chunk wisuda) atau ditolak gerbang lalu bergantung pada LLM obrolan; tanpa internet Bron hanya minta maaf.
+  # Ekspresi mengikuti dokumen tim GUI: kabar gembira = happier, empati = sad, teguran keras = cry, kaget = shock.
+  - id: kabar-wisuda
+    q: Aku habis wisuda, Bron!
+    variasi: [saya habis wisuda loh, aku baru wisuda, aku sudah wisuda, hari ini aku wisuda, aku baru lulus kuliah,
+              akhirnya aku lulus, aku sudah jadi sarjana, aku baru diwisuda, kemarin aku wisuda]
+    jawaban:
+      - Wah, selamat atas wisudanya! Bron ikut bangga. Semoga sukses di langkah berikutnya!
+      - Selamat, kamu hebat! Perjuanganmu terbayar. Semoga ilmunya bermanfaat, ya!
+    ekspresi: happier
+
+  - id: kabar-diterima
+    q: Aku baru diterima di UB, Bron!
+    variasi: [aku baru diterima di UB, aku diterima di UB, aku keterima di Brawijaya, aku lolos masuk UB, aku jadi mahasiswa baru, aku maba UB, aku lolos SNBT,
+              aku lolos SNBP, aku diterima kuliah, aku keterima kuliah di sini, anakku diterima di UB]
+    jawaban:
+      - Selamat datang di keluarga besar Brawijaya! Bron senang sekali menyambutmu.
+      - Wah, selamat! Semoga betah dan sukses kuliahnya, ya!
+    ekspresi: happier
+
+  - id: kabar-tidak-lolos
+    q: Aku nggak lolos masuk UB, Bron.
+    variasi: [aku nggak lolos SNBT, aku gagal masuk UB, aku nggak keterima, aku ditolak masuk kuliah,
+              aku gagal ujian masuk, aku nggak lulus seleksi]
+    jawaban:
+      - Yang sabar, ya. Gagal sekali bukan akhir, masih ada kesempatan lain. Bron yakin kamu bisa!
+    ekspresi: sad
+
+  - id: kabar-ulang-tahun
+    q: Hari ini aku ulang tahun, Bron!
+    variasi: [aku ulang tahun hari ini, hari ini ultahku, hari ini hari ulang tahunku, besok aku ulang tahun,
+              ucapin aku selamat ulang tahun dong]
+    jawaban:
+      - Selamat ulang tahun! Semoga sehat, bahagia, dan semua cita-citamu tercapai!
+    ekspresi: happier
+
+  - id: kabar-lulus-ujian
+    q: Aku lulus sidang skripsi, Bron!
+    variasi: [aku habis sidang skripsi, aku lulus sidang, skripsiku akhirnya selesai, aku lulus ujian,
+              tugas akhirku selesai, aku habis seminar proposal]
+    jawaban:
+      - Hebat! Kerja kerasmu terbayar. Selamat, ya!
+    ekspresi: happier
+
+  - id: kabar-prestasi
+    q: Aku juara lomba, Bron!
+    variasi: [aku menang lomba, timku juara, aku dapat beasiswa, aku lolos beasiswa, aku dapat penghargaan,
+              aku dapat nilai A, IPK-ku bagus semester ini, aku diterima kerja, aku dapat kerja, aku naik jabatan]
+    jawaban:
+      - Wah, keren sekali! Selamat, Bron ikut bangga!
+    ekspresi: happier
+
+  - id: kabar-mahasiswa-ub
+    q: Aku mahasiswa UB, Bron.
+    variasi: [aku kuliah di UB, aku anak UB, aku mahasiswa Brawijaya, aku juga dari UB]
+    jawaban:
+      - Wah, salam kenal, warga Brawijaya! Senang ketemu kamu.
+    ekspresi: happy
+
+  - id: kabar-pertama-kali
+    q: Aku baru pertama kali ke UB, Bron.
+    variasi: [aku pertama kali ke sini, baru pertama ke Brawijaya, aku tamu di sini, aku pertama kali datang ke UB,
+              aku baru datang, aku baru sampai]
+    jawaban:
+      - Selamat datang di Universitas Brawijaya! Kalau ada yang ingin diketahui, tanya Bron saja, ya.
+    ekspresi: happy
+
+  - id: kabar-sakit
+    q: Aku lagi sakit, Bron.
+    variasi: [aku sakit, aku kurang enak badan, kepalaku pusing, aku lagi flu, aku lagi demam, perutku sakit]
+    jawaban:
+      - Semoga cepat sembuh, ya! Jangan lupa istirahat yang cukup dan minum air putih.
+    ekspresi: sad
+
+  - id: kabar-kehilangan
+    q: HP aku hilang, Bron!
+    variasi: [dompetku hilang, barangku hilang, aku kehilangan kunci, tasku ketinggalan, laptopku hilang]
+    jawaban:
+      - Waduh, Bron kaget dengarnya! Coba lapor ke petugas keamanan atau bagian informasi terdekat, ya.
+    ekspresi: shock
+
+  - id: kaget
+    q: Dor! Kaget nggak, Bron?
+    variasi: [dor, kejutan, surprise, awas Bron, Bron awas di belakangmu, ada kecoa]
+    jawaban:
+      - Eh, kaget! Bron hampir lompat dari tempat, hehe.
+      - Waduh, jantung Bron, eh, baterai Bron sampai berdebar!
+    ekspresi: shock
+
+  - id: teguran-keras
+    q: Aku kecewa sama kamu, Bron.
+    variasi: [kamu salah terus, kamu mengecewakan, jawabanmu salah semua, aku marah sama kamu,
+              kamu bikin aku kesal, kamu nggak bisa diandalkan, aku marah, aku kesal sama kamu]
+    jawaban:
+      - Maafkan Bron, ya. Bron sungguh menyesal dan akan terus belajar supaya lebih baik.
+    ekspresi: cry
 
   # ------------------------------------------------------------------ tanggapan atas pertanyaan balik Bron
   - id: jawab-kabar-baik
@@ -275,7 +379,7 @@ obrolan:
       - Apa bedanya Bron sama kamu? Bron ngecas pakai listrik, kamu ngecas pakai nasi! Hehe.
       - Kenapa laptop sering masuk angin? Soalnya jendelanya dibuka terus! Hehe.
       - Kenapa robot nggak pernah panik saat ujian? Karena semua jawabannya sudah ada di memori! Hehe.
-    ekspresi: excited
+    ekspresi: happier
 
   - id: pantun
     q: Pantun dong, Bron.
@@ -286,7 +390,7 @@ obrolan:
       - Jalan-jalan ke Kota Malang, jangan lupa membeli apel segar. Kalau hatimu sedang senang, ayo sapa Bron sambil belajar!
       - Ada robot di kampus biru, wajahnya bisa tersenyum ceria. Jangan ragu bertanya padaku, Bron siap membantu dengan gembira!
       - Buah kedondong buah nangka, dimakan bersama teman sekelas. Ayo kuliah di Brawijaya, ilmunya banyak, kampusnya luas!
-    ekspresi: excited
+    ekspresi: happier
 
   - id: tebak-tebakan
     q: Tebak-tebakan dong, Bron.
@@ -296,4 +400,4 @@ obrolan:
       - Hewan apa yang bersaudara? Katak beradik! Hehe.
       - Gajah apa yang baik hati? Gajahat! Hehe.
       - Bebek apa yang jalannya muter ke kiri terus? Bebek dikunci stang! Hehe.
-    ekspresi: excited
+    ekspresi: happier

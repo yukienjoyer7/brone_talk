@@ -23,6 +23,7 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
+from brone_talk import expressions as expr
 from brone_talk import messages
 from brone_talk.audio.capture import Recorder
 from brone_talk.audio.kws import InterruptMonitor, WakeHeard, WakeWord, self_wake
@@ -120,6 +121,9 @@ class TalkService:
         meta = result.get("meta", {})
         self.telemetry.stage("llm", "done", ms=meta.get("total_ms"), route=result.get("route"),
                              backend=(meta.get("llm") or {}).get("backend", ""), model=ENGINE_LABEL)
+        if result.get("route") == "gagal_llm":
+            # dokumen tim GUI (29 Nov 2026): stage "error" state "llm" -> wajah timeout (mata spiral)
+            self.telemetry.stage("error", "llm", detail="; ".join(meta.get("llm_errors") or [])[:200])
         return result
 
     def _cancellable(self, call):
@@ -212,7 +216,7 @@ class TalkService:
         outcome = decide(text, called=called, awaiting=self.session.awaiting_question)
 
         if outcome.decision is Decision.STOP:
-            self.speaker.say(messages.SAY_STOP, "neutral")
+            self.speaker.say(messages.SAY_STOP, expr.HAPPY)
             self.session.end_wait()
             self.telemetry.stage("idle", "standby", reason="voice_stop")
             return
@@ -244,7 +248,7 @@ class TalkService:
             return
         text, called = heard
         if SESSION_END_RE.search(text):  # 9 Nov 2026: hanya "selesai brone" yang mengakhiri sesi
-            self.speaker.say(messages.SAY_STOP, "neutral")
+            self.speaker.say(messages.SAY_STOP, expr.HAPPY)
             session.end_wait()
             self._convo_until = 0.0
             self.telemetry.stage("idle", "standby", reason="selesai_brone")
@@ -342,7 +346,7 @@ class TalkService:
             self.telemetry.stage("stt", "ignored", reason=reason, text=text[:100])
             # sedang menunggu pertanyaan dan ucapannya tidak jelas: minta diulang, sekali per penantian
             if len(stt_tokens(text)) >= 3 and self.session.should_say_unclear():
-                self.speaker.say(messages.MSG_UNCLEAR_AUDIO, "confused")
+                self.speaker.say(messages.MSG_UNCLEAR_AUDIO, expr.CONFUSED)
                 self.session.awaiting_since = time.monotonic()  # jendela dihitung ulang setelah minta diulang
             return None
         cleaned = stt_strip_prompt_sentence(text)
@@ -419,7 +423,8 @@ class TalkService:
             raise
         except Exception:
             self.telemetry.status("error", "mesin jawaban tidak tersedia")
-            self.speaker.say(messages.SAY_SERVICE_ERROR, "confused")
+            self.telemetry.stage("error", "llm", detail="mesin jawaban tidak tersedia")
+            self.speaker.say(messages.SAY_SERVICE_ERROR, expr.TIMEOUT)
             LOG.exception("Mesin jawaban gagal")
             self.telemetry.stage("idle", "standby")
             return
@@ -431,10 +436,10 @@ class TalkService:
             self.telemetry.stage("idle", "standby", reason=route)
             return
         response = str(answer.get("response", "")).strip()
-        expression = answer.get("expression", "neutral")
+        expression = expr.normalize(answer.get("expression"), expr.HAPPY, expr.ALL)
         if not response:
             response = messages.SAY_FALLBACK
-            expression = "confused"
+            expression = expr.CONFUSED
         self.speaker.say(response, expression)
         if answer.get("ask_back") and self.settings.social_await_s > 0:
             self.session.start_wait(self.settings.social_await_s, social=True, bot_text=response)

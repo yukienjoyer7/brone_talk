@@ -50,5 +50,21 @@ selesai. `rms` dalam skala 0..32768.
 
 ## expression
 
-Ekspresi wajah robot: `happy`, `neutral`, `sad`, `excited`, `confused`, `speaking`, atau `idle`.
+Ekspresi wajah robot, sinkron dengan 9 ekspresi BroneGUI (dokumen tim GUI "Daftar Ekspresi Wajah Robot",
+29 Nov 2026; daftar resmi di `src/brone_talk/expressions.py`):
+
+| Ekspresi | Dikirim saat |
+|---|---|
+| `idle` | jawaban netral (topik agama/politik), selesai bicara, standby |
+| `confused` | ucapan tidak jelas / tidak dipahami. Wajah "thinking" saat LLM memproses dipicu GUI dari stage `llm` `start` |
+| `happy` | sapaan, jawaban FAQ dan informasi biasa |
+| `happier` | pujian, kabar gembira pengunjung (wisuda, diterima kuliah, ulang tahun, juara), hiburan |
+| `happier_transisi` | tidak dikirim mesin jawaban (animasi GUI, on hold) |
+| `sad` | minta maaf / info tidak ada, permintaan gerakan ditolak, empati, diejek |
+| `cry` | teguran keras ("aku kecewa sama kamu") |
+| `shock` | kabar mengagetkan ("HP aku hilang"), kejutan ("dor!") |
+| `timeout` | LLM gagal / time-out, bersamaan dengan stage `error` state `llm` |
+
+`speaking` dipakai bila nama ekspresi tidak dikenal GUI. Nama lama `neutral` dan `excited` tidak dikirim lagi
+(dipetakan ke `idle` dan `happier`).
 `duration` (detik, dibulatkan ke atas) hadir bila ucapan diperkirakan berlangsung lama.

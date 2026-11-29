@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from brone_talk import expressions as expr
 from brone_talk.engine.servers import Embedder
 from brone_talk.engine.entities import EntityMatcher, _YEAR_RE, wh_words
 from brone_talk.engine.util import LOG, warn_stale
@@ -32,7 +33,7 @@ def load_smalltalk(path: Path) -> list[dict]:
         rows.append({"id": o["id"], "q": o["q"], "variasi": [str(v) for v in o.get("variasi", [])],
                      "a": answers[0], "jawaban": answers, "guard": "umum", "entitas": None,
                      "berlaku_hingga": None, "tanya_balik": bool(o.get("tanya_balik")),
-                     "ekspresi": o.get("ekspresi", "happy")})
+                     "ekspresi": expr.normalize(o.get("ekspresi"), expr.HAPPY)})
     return rows
 
 class FaqIndex:

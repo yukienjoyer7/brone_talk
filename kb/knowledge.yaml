@@ -1126,6 +1126,7 @@ faq:
     variasi: ["Kapan UAS semester ganjil 2027/2028?", "Kapan perkuliahan semester ganjil 2027/2028 berakhir?", "Di mana saya bisa melihat kalender akademik semester ganjil 2027/2028?", "Kapan semester ganjil 2027/2028 berakhir?"]
     a: Saat ini belum ada informasinya. Cek di website kami www.ub.ac.id
     sumber: [kalender_akademik]
+    ekspresi: sad
     berlaku_hingga: "2027-01-08"
   - id: semester-genap
     q: Kapan semester genap 2026/2027 dimulai?
