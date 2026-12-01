@@ -343,6 +343,11 @@ class AnswerEngine:
             rec["llm_errors"] = errors
         if parsed is None:
             if errors and all("JSON" not in e for e in errors):
+                if self.cfg.mode == "auto":
+                    # 1 Des 2026: mode offline (internet putus / cloud gagal) = hanya FAQ, tanpa LLM;
+                    # di luar FAQ ditolak sopan seperti mode faq, bukan "layanan bermasalah".
+                    rec["offline"] = True
+                    return self._result("tolak_offline", MSG_NO_INFO, expr.SAD, rec, t0)
                 return self._result("gagal_llm", MSG_SERVICE_DOWN, expr.TIMEOUT, rec, t0)
             return self._result("tidak_dimengerti", MSG_NOT_UNDERSTOOD, expr.CONFUSED, rec, t0)
 

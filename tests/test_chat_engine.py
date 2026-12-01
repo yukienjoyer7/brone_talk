@@ -111,7 +111,7 @@ class ChatOrRefuse(unittest.TestCase):
                                                 chunks=[{"_doc": "UB", "id": "1", "judul": "UB", "teks": "UB"}])
                 eng.prev_question = ""
                 rag = eng._rag_answer("tentang UB", None, "", {}, 0.0)
-                self.assertIn(rag["response"], (messages.MSG_SERVICE_DOWN, messages.MSG_NOT_UNDERSTOOD))
+                self.assertIn(rag["response"], (messages.MSG_NO_INFO, messages.MSG_NOT_UNDERSTOOD))
 
     def test_missing_cloud_refuses_rag(self):
         eng = self.engine("")
@@ -119,6 +119,10 @@ class ChatOrRefuse(unittest.TestCase):
         eng.retriever = SimpleNamespace(search_scored=lambda *a, **kw: [(0, 0.9)],
                                         chunks=[{"_doc": "UB", "id": "1", "judul": "UB", "teks": "UB"}])
         eng.prev_question = ""
+        result = eng._rag_answer("tentang UB", None, "", {}, 0.0)
+        self.assertEqual(result["route"], "tolak_offline")
+        self.assertEqual(result["response"], messages.MSG_NO_INFO)
+        eng.cfg.mode = "cloud"  # mode cloud paksa: tetap laporkan layanan bermasalah
         result = eng._rag_answer("tentang UB", None, "", {}, 0.0)
         self.assertEqual(result["response"], messages.MSG_SERVICE_DOWN)
 
