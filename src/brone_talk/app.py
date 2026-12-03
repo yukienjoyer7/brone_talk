@@ -65,6 +65,7 @@ def engine_config(settings: Settings, runtime_dir: Path) -> EngineConfig:
         stt_min_mean=e.faq_stt_min_mean,
         stt_min_seg=e.faq_stt_min_seg,
         faq_low_stt_min_sim=e.faq_low_stt_min_sim,
+        smalltalk_check_sim=e.smalltalk_check_sim,
         chunk_min_sim=e.chunk_min_sim,
         followup=e.followup,
         followup_ttl_s=e.followup_ttl_s,

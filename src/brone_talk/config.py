@@ -158,6 +158,9 @@ class EngineSettings:
     faq_stt_min_mean: float = 0.50  # BRONE_FAQ_STT_MIN_MEAN
     faq_stt_min_seg: float = 0.40  # BRONE_FAQ_STT_MIN_SEG
     faq_low_stt_min_sim: float = 0.90  # BRONE_FAQ_LOW_STT_MIN_SIM
+    # 3 Des 2026: obrolan santai (kb/smalltalk.yaml) dengan skor di bawah ini (tapi >= faq_min_sim) ditanyakan
+    # dulu ke LLM apakah ditujukan ke Bron; offline tetap dijawab langsung. <= faq_min_sim = mati.
+    smalltalk_check_sim: float = 0.90  # BRONE_SMALLTALK_CHECK_SIM
     context_chars: int = 1400  # BRONE_CONTEXT_CHARS
     context_chunks: int = 4  # BRONE_CONTEXT_CHUNKS
     max_tokens: int = 160  # BRONE_LLM_MAX_TOKENS
@@ -275,6 +278,7 @@ class Settings:
             chat_llm=_flag(env, "BRONE_CHAT_LLM", e.chat_llm),
             faq_stt_min_seg=_float(env, "BRONE_FAQ_STT_MIN_SEG", e.faq_stt_min_seg),
             faq_low_stt_min_sim=_float(env, "BRONE_FAQ_LOW_STT_MIN_SIM", e.faq_low_stt_min_sim),
+            smalltalk_check_sim=_float(env, "BRONE_SMALLTALK_CHECK_SIM", e.smalltalk_check_sim),
             context_chars=_int(env, "BRONE_CONTEXT_CHARS", e.context_chars),
             context_chunks=_int(env, "BRONE_CONTEXT_CHUNKS", e.context_chunks),
             max_tokens=_int(env, "BRONE_LLM_MAX_TOKENS", e.max_tokens),

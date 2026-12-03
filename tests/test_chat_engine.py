@@ -110,7 +110,7 @@ class ChatOrRefuse(unittest.TestCase):
                 eng.retriever = SimpleNamespace(search_scored=lambda *a, **kw: [(0, 0.9)],
                                                 chunks=[{"_doc": "UB", "id": "1", "judul": "UB", "teks": "UB"}])
                 eng.prev_question = ""
-                rag = eng._rag_answer("tentang UB", None, "", {}, 0.0)
+                rag = eng._rag_answer("apa itu UB", None, "", {}, 0.0)
                 self.assertIn(rag["response"], (messages.MSG_NO_INFO, messages.MSG_NOT_UNDERSTOOD))
 
     def test_missing_cloud_refuses_rag(self):
@@ -119,11 +119,11 @@ class ChatOrRefuse(unittest.TestCase):
         eng.retriever = SimpleNamespace(search_scored=lambda *a, **kw: [(0, 0.9)],
                                         chunks=[{"_doc": "UB", "id": "1", "judul": "UB", "teks": "UB"}])
         eng.prev_question = ""
-        result = eng._rag_answer("tentang UB", None, "", {}, 0.0)
+        result = eng._rag_answer("apa itu UB", None, "", {}, 0.0)
         self.assertEqual(result["route"], "tolak_offline")
         self.assertEqual(result["response"], messages.MSG_NO_INFO)
         eng.cfg.mode = "cloud"  # mode cloud paksa: tetap laporkan layanan bermasalah
-        result = eng._rag_answer("tentang UB", None, "", {}, 0.0)
+        result = eng._rag_answer("apa itu UB", None, "", {}, 0.0)
         self.assertEqual(result["response"], messages.MSG_SERVICE_DOWN)
 
     def test_removed_and_invalid_modes_are_rejected(self):
@@ -189,3 +189,52 @@ class RagIgnoresBackgroundChatter(unittest.TestCase):
 
     def test_goodbye_message(self):
         self.assertEqual(messages.SAY_STOP, "Oke, sampai jumpa!")
+
+
+class BorderlineSmalltalkAndOffline(unittest.TestCase):
+    """3 Des 2026: obrolan santai skor tanggung dicek LLM; LLM mati -> "Maaf" hanya untuk ucapan berbentuk tanya."""
+
+    def engine(self, raw=None, failure=None):
+        eng = ChatOrRefuse.engine(ChatOrRefuse(), raw or "")
+        if failure is not None:
+            eng.cloud.chat = Mock(side_effect=failure)
+        return eng
+
+    def test_chatter_check_follows_llm_verdict(self):
+        cases = [('{"jenis": "abaikan", "response": ""}', True),
+                 ('{"jenis": "obrolan", "response": "Semangat!"}', False),
+                 ('{"jenis": "info", "response": ""}', False)]
+        for raw, chatter in cases:
+            with self.subTest(raw=raw):
+                rec = {}
+                self.assertEqual(self.engine(raw)._is_chatter("Wah, sedih.", "", rec), chatter)
+                self.assertIn("smalltalk_check", rec)
+
+    def test_chatter_check_offline_keeps_answering(self):
+        rec = {}
+        self.assertFalse(self.engine(failure=OSError("offline"))._is_chatter("Wah, sedih.", "", rec))
+        self.assertTrue(rec["smalltalk_check"].startswith("gagal"))
+
+    def test_chatter_check_passes_reply_context(self):
+        eng = self.engine('{"jenis": "obrolan", "response": "Oke"}')
+        eng._is_chatter("Belum, belum.", "Kamu sudah makan?", {})
+        self.assertIn("BRON SEBELUMNYA BERKATA: Kamu sudah makan?", eng.cloud.messages[1]["content"])
+
+    def test_offline_refusal_only_for_questions(self):
+        eng = self.engine(failure=OSError("offline"))
+        for text, route in [("Kata ini memang malamnya.", "abaikan"), ("Valid syntax.", "abaikan"),
+                            ("Siapa dekan Fakultas Ilmu Budaya?", "tolak_tidak_ada_info"),
+                            ("kapan wisuda UB berikutnya", "tolak_tidak_ada_info")]:
+            with self.subTest(text=text):
+                res = eng._chat_or_refuse(text, "", "tolak_tidak_ada_info", {}, 0.0)
+                self.assertEqual(res["route"], route)
+                self.assertEqual(res["response"], "" if route == "abaikan" else messages.MSG_NO_INFO)
+
+    def test_offline_rag_refusal_only_for_questions(self):
+        eng = self.engine()
+        eng.cloud = None
+        eng.retriever = SimpleNamespace(search_scored=lambda *a, **kw: [(0, 0.9)],
+                                        chunks=[{"_doc": "UB", "id": "1", "judul": "UB", "teks": "UB"}])
+        eng.prev_question = ""
+        self.assertEqual(eng._rag_answer("Salah saya", None, "", {}, 0.0)["route"], "abaikan")
+        self.assertEqual(eng._rag_answer("di mana rektorat UB", None, "", {}, 0.0)["route"], "tolak_offline")

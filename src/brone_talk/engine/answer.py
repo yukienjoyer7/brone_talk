@@ -53,6 +53,10 @@ _FUN_REQUESTS = [
 
 # LLM obrolan kadang tetap memakai "aku"/"saya" untuk dirinya; tim memilih "Bron"
 _SELF_RE = re.compile(r"\b(aku|saya)\b", re.I)
+# bentuk pertanyaan/permintaan; dipakai hanya saat LLM tidak tersedia (_silent_offline)
+_QUESTION_RE = re.compile(
+    r"\b(apa(kah)?|siapa|di ?mana|ke ?mana|dari ?mana|kapan|berapa|bagaimana|gimana|kenapa|mengapa|"
+    r"bisakah|bolehkah|tolong|jelaskan|ceritakan|sebutkan|kasih ta(hu|u))\b", re.I)
 
 # galat backend LLM yang menghasilkan penolakan
 _LLM_ERRORS = (OSError, urllib.error.URLError, ValueError, KeyError)
@@ -89,6 +93,7 @@ class EngineConfig:
     stt_min_seg: float = 0.40
     # STT kurang yakin -> FAQ tetap boleh, asal kemiripannya setinggi ini (lihat AnswerEngine.answer).
     faq_low_stt_min_sim: float = 0.90
+    smalltalk_check_sim: float = 0.90  # obrolan santai di bawah skor ini dicek dulu ke LLM (untuk Bron atau bukan)
     chunk_min_sim: float = 0.60  # gerbang RAG: kosinus chunk teratas (pengganti reranker)
     followup: bool = True  # konteks satu giliran (engine/context.py)
     followup_ttl_s: float = 90.0
@@ -216,6 +221,35 @@ class AnswerEngine:
             errors.append(f"{be.name}: JSON tidak valid {raw[:80]!r}")
         return None, errors
 
+    def _is_chatter(self, text: str, replying_to: str, rec: dict) -> bool:
+        """Obrolan santai yang skornya tanggung: tanya LLM apakah ucapan ini memang untuk Bron.
+
+        3 Des 2026: "Wah, sedih." (0,85), "Ya, capek-capek mulu." (0,80), "Belum, belum." (0,86) dari obrolan
+        tim lolos ke jawaban tetap tanpa pernah melewati gerbang "abaikan". Hanya jawaban "abaikan" yang
+        menahan; LLM gagal/offline -> dijawab seperti biasa (perilaku offline tidak berubah).
+        """
+        if not self.cfg.chat_llm or self.cfg.mode == "faq":
+            return False
+        user = f"UCAPAN: {text}"
+        if replying_to:
+            user = f"BRON SEBELUMNYA BERKATA: {replying_to}\n{user}"
+        messages = [{"role": "system", "content": CHAT_PROMPT}, {"role": "user", "content": user}]
+        parsed, errors = self._ask_llm(messages, rec, "smalltalk_llm", temperature=0.0)
+        kind = str((parsed or {}).get("jenis", "")).lower()
+        rec["smalltalk_check"] = kind or ("gagal: " + "; ".join(errors))[:160]
+        return kind == "abaikan"
+
+    def _silent_offline(self, text: str, rec: dict) -> bool:
+        """LLM tidak tersedia: tanpa pemilah, "Maaf, Bron belum punya informasi" hanya untuk ucapan berbentuk tanya.
+
+        3 Des 2026: 34 dari 42 "Maaf" saat cloud putus/timeout (25 Nov - 1 Des) menanggapi obrolan latar
+        ("Kata ini memang malamnya.", "Valid syntax."). Yang berbentuk pertanyaan tetap ditolak sopan.
+        """
+        if _QUESTION_RE.search(text):
+            return False
+        rec["offline_silent"] = True
+        return True
+
     def _chat_or_refuse(self, text: str, replying_to: str, refusal_route: str, rec: dict, t0: float) -> dict:
         """Tidak ada data UB untuk ucapan ini: obrolan santai dijawab LLM persona, permintaan info tetap ditolak.
 
@@ -232,6 +266,8 @@ class AnswerEngine:
         if errors:
             rec["chat_errors"] = errors
         if parsed is None:
+            if self._silent_offline(text, rec):
+                return self._result("abaikan", "", expr.IDLE, rec, t0)
             return self._result(refusal_route, MSG_NO_INFO, expr.SAD, rec, t0)
         kind = str(parsed.get("jenis", "")).lower()
         response = str(parsed.get("response", "")).strip()
@@ -312,6 +348,8 @@ class AnswerEngine:
         chat = self.smalltalk.match(text, qvec, min_sim) if self.smalltalk else None
         if chat and (not hit or chat.score >= hit.score):
             rec["obrolan"] = {"id": chat.faq["id"], "score": round(chat.score, 4), "matched": chat.matched}
+            if chat.score < self.cfg.smalltalk_check_sim and self._is_chatter(text, replying_to, rec):
+                return self._result("abaikan", "", expr.IDLE, rec, t0)
             return self._result("obrolan", random.choice(chat.faq["jawaban"]), chat.faq["ekspresi"], rec, t0,
                                 ask_back=chat.faq["tanya_balik"] and not replying_to)
         if hit:
@@ -347,6 +385,8 @@ class AnswerEngine:
                     # 1 Des 2026: mode offline (internet putus / cloud gagal) = hanya FAQ, tanpa LLM;
                     # di luar FAQ ditolak sopan seperti mode faq, bukan "layanan bermasalah".
                     rec["offline"] = True
+                    if self._silent_offline(text, rec):
+                        return self._result("abaikan", "", expr.IDLE, rec, t0)
                     return self._result("tolak_offline", MSG_NO_INFO, expr.SAD, rec, t0)
                 return self._result("gagal_llm", MSG_SERVICE_DOWN, expr.TIMEOUT, rec, t0)
             return self._result("tidak_dimengerti", MSG_NOT_UNDERSTOOD, expr.CONFUSED, rec, t0)
