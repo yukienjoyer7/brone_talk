@@ -277,6 +277,10 @@ class Recorder:
         env = os.environ.copy()
         if pw_node:
             env["PIPEWIRE_NODE"] = pw_node
+            # Kunci ke node ini: tanpa dont-reconnect WirePlumber memindahkan
+            # stream ke default source baru saat default diganti manual
+            # (3 Des 2026: default -> brone-mic-raw4, STT ikut baca mic mentah).
+            env["PIPEWIRE_PROPS"] = "{ node.dont-reconnect = true }"
         return subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, env=env)
 
