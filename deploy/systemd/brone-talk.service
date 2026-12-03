@@ -33,8 +33,13 @@ Environment=BRONE_SOCIAL_AWAIT_SECONDS=8
 # Setelah sapaan: sesi tanpa batas waktu (BRONE_KWS_WINDOW_SECONDS=0), semua pertanyaan dijawab tanpa nama;
 # sesi berakhir hanya dengan "selesai brone" (STT Mai, bukan KWS) -> tidur.
 # Kosongkan BRONE_KWS_MODEL untuk kembali ke mode lama (nama di teks STT).
-Environment=BRONE_KWS_MODEL=%h/brone_talk/models/kws/halo_brone.onnx
-Environment=BRONE_KWS_THRESHOLD=0.5
+# 3 Des 2026: tidur = model v3 (dilatih ulang, lebih tahan derau/obrolan) ambang 0.22;
+# dalam sesi dan interupsi = model v1 ambang 0.5 (v3 kadang menilai "selesai brone" tinggi).
+Environment=BRONE_KWS_MODEL=%h/brone_talk/models/kws/halo_brone_v3.onnx
+Environment=BRONE_KWS_THRESHOLD=0.22
+Environment=BRONE_KWS_NEAR_THRESHOLD=0.1
+Environment=BRONE_KWS_SESSION_MODEL=%h/brone_talk/models/kws/halo_brone.onnx
+Environment=BRONE_KWS_SESSION_THRESHOLD=0.5
 Environment=BRONE_KWS_WINDOW_SECONDS=0
 Environment=BRONE_KWS_INTERRUPT=1
 Environment=BRONE_OUTPUT_DEVICE=default

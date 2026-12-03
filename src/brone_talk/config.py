@@ -75,6 +75,12 @@ class AudioConfig:
     # BRONE_KWS_MODEL kosong = mode lama (nama disebut di teks STT).
     kws_model: str = str(ROOT / "models" / "kws" / "halo_brone.onnx")  # BRONE_KWS_MODEL: kosong = mode teks
     kws_threshold: float = 0.5  # BRONE_KWS_THRESHOLD
+    kws_near_threshold: float = 0.2  # BRONE_KWS_NEAR_THRESHOLD: catat percobaan nyaris (0 = mati)
+    # BRONE_KWS_SESSION_THRESHOLD: "halo brone" ulang di dalam sesi dan interupsi saat Bron bicara
+    kws_session_threshold: float = 0.5
+    # BRONE_KWS_SESSION_MODEL: model untuk dalam sesi dan interupsi; kosong = sama dengan kws_model.
+    # 3 Des 2026: v3 (tidur) kadang menilai "selesai brone" tinggi, v1 tidak, jadi sesi tetap v1.
+    kws_session_model: str = ""
     # BRONE_KWS_WINDOW_SECONDS: 0 = tanpa batas (9 Nov 2026): sesi berlangsung sampai "selesai brone"
     kws_window_s: float = 0.0
     kws_interrupt: bool = True  # BRONE_KWS_INTERRUPT: "halo brone" menghentikan jawaban
@@ -219,6 +225,9 @@ class Settings:
             noise_stationary=_flag(env, "BRONE_NOISE_STATIONARY", a.noise_stationary),
             kws_model=_str(env, "BRONE_KWS_MODEL", a.kws_model),
             kws_threshold=_float(env, "BRONE_KWS_THRESHOLD", a.kws_threshold),
+            kws_near_threshold=_float(env, "BRONE_KWS_NEAR_THRESHOLD", a.kws_near_threshold),
+            kws_session_threshold=_float(env, "BRONE_KWS_SESSION_THRESHOLD", a.kws_session_threshold),
+            kws_session_model=_str(env, "BRONE_KWS_SESSION_MODEL", a.kws_session_model),
             kws_window_s=_float(env, "BRONE_KWS_WINDOW_SECONDS", a.kws_window_s),
             kws_interrupt=_flag(env, "BRONE_KWS_INTERRUPT", a.kws_interrupt),
         )

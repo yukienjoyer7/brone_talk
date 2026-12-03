@@ -2,6 +2,7 @@
 TalkService mode KWS (tidur -> "Ya?" -> jendela percakapan -> tidur, interupsi) dengan komponen palsu.
 """
 
+import json
 import tempfile
 import threading
 import time
@@ -129,6 +130,7 @@ class KwsRecorder:
 
     def record(self, start_s=0.0, wake=None):
         self.starts.append(start_s)
+        self.detectors = getattr(self, "detectors", []) + [wake]
         item = self.queue.pop(0) if self.queue else None
         if item == "WAKE":  # "halo brone" terdengar selama merekam di jendela percakapan
             raise WakeHeard()
@@ -172,6 +174,7 @@ class KwsFlowTest(unittest.TestCase):
         svc.session = Session()
         svc.runtime_dir = self.dir
         svc.kws = WakeWord(Path("x.onnx"), 0.5, predictor=lambda chunk: 0.0)
+        svc.kws_session = svc.kws
         svc.kws_interrupt = None
         svc._woken, svc._interrupt, svc._answer_thread, svc._convo_until = False, None, None, 0.0
 
@@ -201,6 +204,14 @@ class KwsFlowTest(unittest.TestCase):
         self.svc.turn()  # tanpa wake word
         self.assertEqual(self.svc.engine.calls, ["siapa rektor UB sekarang", "dan dekan FILKOM siapa"])
         self.assertEqual(self.svc.recorder.starts[1], 3600.0)
+
+    def test_session_listens_with_session_detector(self):
+        """Di dalam sesi, "halo brone" ulang dipantau detektor sesi (model/ambang sesi), bukan detektor tidur."""
+        self.svc.kws_session = WakeWord(Path("y.onnx"), 0.5, predictor=lambda chunk: 0.0)
+        self.svc.recorder.wakes = [True]
+        self.queue("siapa rektor UB sekarang")
+        self.svc.turn()
+        self.assertIs(self.svc.recorder.detectors[0], self.svc.kws_session)
 
     def test_session_ends_only_on_selesai_brone(self):
         self.svc.recorder.wakes = [True]
@@ -308,3 +319,51 @@ class KwsFlowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NearMissLog(unittest.TestCase):
+    """3 Des 2026: percobaan "halo brone" yang nyaris (skor >= near_threshold, < threshold) dicatat."""
+
+    def run_scores(self, values, near=0.2):
+        log = Path(tempfile.mkdtemp()) / "kws_scores.jsonl"
+        it = iter(values)
+        ww = WakeWord(Path("x.onnx"), 0.5, predictor=lambda chunk: next(it), near_threshold=near,
+                      label="dengar", score_log=log)
+        fired = [ww.feed(np.zeros(1280, np.float32)) for _ in values]
+        ww.reset()
+        rows = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+        return fired, rows
+
+    def test_near_miss_logged_once_with_peak(self):
+        fired, rows = self.run_scores([0.0, 0.25, 0.41, 0.3, 0.05, 0.0])
+        self.assertFalse(any(fired))
+        self.assertEqual([(r["kind"], r["score"], r["label"]) for r in rows], [("near", 0.41, "dengar")])
+
+    def test_wake_logged_and_not_counted_as_near(self):
+        fired, rows = self.run_scores([0.3, 0.7, 0.1])
+        self.assertTrue(fired[1])
+        self.assertEqual([r["kind"] for r in rows], ["wake"])
+
+    def test_pending_near_flushed_on_reset_and_disabled_at_zero(self):
+        _, rows = self.run_scores([0.1, 0.35])
+        self.assertEqual([(r["kind"], r["score"]) for r in rows], [("near", 0.35)])
+        _, rows = self.run_scores([0.35, 0.0], near=0.0)
+        self.assertEqual(rows, [])
+
+
+class SessionThreshold(unittest.TestCase):
+    """3 Des 2026: di dalam sesi (watch) dipakai ambang sesi yang lebih tinggi daripada ambang tidur."""
+
+    def test_watch_uses_session_threshold(self):
+        ww = WakeWord(Path("x.onnx"), 0.22, predictor=lambda chunk: 0.35, session_threshold=0.5)
+        self.assertTrue(ww.feed(np.zeros(KWS_CHUNK, np.float32)))  # tidur: 0,35 >= 0,22
+        blocks = [np.zeros(KWS_CHUNK, np.float32)] * 3
+        self.assertEqual(len(list(watch(iter(blocks), ww))), 3)  # sesi: 0,35 < 0,5 -> tidak WakeHeard
+
+    def test_watch_still_hears_clear_wake(self):
+        ww = WakeWord(Path("x.onnx"), 0.22, predictor=lambda chunk: 0.8, session_threshold=0.5)
+        with self.assertRaises(WakeHeard):
+            list(watch(iter([np.zeros(KWS_CHUNK, np.float32)]), ww))
+
+    def test_default_session_threshold_equals_threshold(self):
+        self.assertEqual(WakeWord(Path("x.onnx"), 0.4, predictor=lambda c: 0.0).session_threshold, 0.4)

@@ -94,9 +94,19 @@ class TalkService:
         self.engine.net = self.transcriber  # satu pemantau internet untuk STT dan LLM (20 Nov 2026)
         self.session = Session()
         a = settings.audio
-        self.kws = WakeWord(Path(a.kws_model), a.kws_threshold) if a.kws_model else None
+        score_log = self.runtime_dir / "kws_scores.jsonl"
+        session_model = Path(a.kws_session_model or a.kws_model)
+        self.kws = (WakeWord(Path(a.kws_model), a.kws_threshold, near_threshold=a.kws_near_threshold,
+                             label="dengar", score_log=score_log)
+                    if a.kws_model else None)
+        # "halo brone" ulang di dalam sesi: model/ambang sesi, supaya "selesai brone" tidak tertukar
+        self.kws_session = (WakeWord(session_model, a.kws_session_threshold, near_threshold=a.kws_near_threshold,
+                                     label="sesi", score_log=score_log, session_threshold=a.kws_session_threshold)
+                            if a.kws_model else None)
         # pemantau interupsi berjalan di thread lain, jadi memakai instance model sendiri
-        self.kws_interrupt = WakeWord(Path(a.kws_model), a.kws_threshold) if a.kws_model and a.kws_interrupt else None
+        self.kws_interrupt = (WakeWord(session_model, a.kws_session_threshold, near_threshold=a.kws_near_threshold,
+                                       label="interupsi", score_log=score_log)
+                              if a.kws_model and a.kws_interrupt else None)
         self._woken = False  # interupsi barusan: langsung "Ya?" tanpa menunggu wake word lagi
         self._convo_until = 0.0  # time.monotonic() akhir jendela percakapan (mode KWS)
         self._interrupt: threading.Event | None = None  # diset pemantau saat jawaban sedang berjalan
@@ -241,7 +251,7 @@ class TalkService:
             self._woken = False
             self._wake_confirm(reason="wake_word")
         try:
-            heard = self._hear(start_s=self._remaining_window(), wake=self.kws)
+            heard = self._hear(start_s=self._remaining_window(), wake=self.kws_session)
         except WakeHeard:  # "halo brone" lagi di dalam jendela
             self._wake_confirm(reason="wake_word")
             return

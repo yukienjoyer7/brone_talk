@@ -10,6 +10,8 @@ sampel (jendela VAD), jadi blok dikumpulkan dulu oleh ChunkBuffer.
 
 from __future__ import annotations
 
+import datetime as _dt
+import json
 import logging
 import re
 import threading
@@ -47,10 +49,22 @@ class ChunkBuffer:
 class WakeWord:
     """Satu instance model openWakeWord. Tidak thread-safe: pemantau interupsi memakai instance sendiri."""
 
-    def __init__(self, model_path: Path, threshold: float, predictor: Callable[[np.ndarray], float] | None = None):
+    def __init__(self, model_path: Path, threshold: float, predictor: Callable[[np.ndarray], float] | None = None,
+                 near_threshold: float = 0.0, label: str = "", score_log: Path | None = None,
+                 session_threshold: float | None = None):
         self.threshold = threshold
+        # 3 Des 2026: ambang lebih tinggi untuk "halo brone" ulang DI DALAM sesi (watch): v1 memberi
+        # "selesai brone" skor 0,23-0,49, jadi ambang tidur yang rendah bisa membuat Bron menyapa ulang
+        # alih-alih menutup sesi. None = sama dengan threshold.
+        self.session_threshold = threshold if session_threshold is None else session_threshold
         self.buffer = ChunkBuffer()
         self.last_score = 0.0
+        # 3 Des 2026: catat percobaan yang "nyaris" (skor puncak >= near_threshold tapi < threshold) untuk
+        # mengukur seberapa sering "halo brone" gagal; 0 = mati. Deteksi sukses ikut dicatat ke score_log.
+        self.near_threshold = near_threshold
+        self.label = label
+        self.score_log = score_log
+        self._near_peak = 0.0
         if predictor is not None:  # tes: skor palsu tanpa openwakeword
             self._predict, self._reset = predictor, lambda: None
             return
@@ -62,17 +76,50 @@ class WakeWord:
         self._reset = self.model.reset
 
     def reset(self) -> None:
+        self._flush_near()
         self.buffer.clear()
         self.last_score = 0.0
         self._reset()
 
-    def feed(self, samples: np.ndarray) -> bool:
-        """True bila potongan audio ini memuat "halo brone" (skor >= threshold)."""
+    def feed(self, samples: np.ndarray, threshold: float | None = None) -> bool:
+        """True bila potongan audio ini memuat "halo brone" (skor >= threshold, bawaan self.threshold)."""
+        threshold = self.threshold if threshold is None else threshold
+        self._active_threshold = threshold
         scores = [self._predict(chunk) for chunk in self.buffer.push(samples)]
         if not scores:
             return False
         self.last_score = max(scores)
-        return self.last_score >= self.threshold
+        if self.last_score >= threshold:
+            self._record("wake", self.last_score)
+            self._near_peak = 0.0
+            return True
+        if self.near_threshold > 0:
+            if self.last_score >= self.near_threshold:
+                self._near_peak = max(self._near_peak, self.last_score)
+            else:
+                self._flush_near()  # skor turun lagi: satu percobaan selesai
+        return False
+
+    def _flush_near(self) -> None:
+        if self._near_peak > 0:
+            LOG.info("KWS nyaris terdeteksi [%s] skor maks=%.2f (ambang %.2f)", self.label, self._near_peak,
+                     self._threshold_now())
+            self._record("near", self._near_peak)
+            self._near_peak = 0.0
+
+    def _threshold_now(self) -> float:
+        return getattr(self, "_active_threshold", self.threshold)
+
+    def _record(self, kind: str, score: float) -> None:
+        if self.score_log is None:
+            return
+        row = {"ts": _dt.datetime.now().isoformat(timespec="seconds"), "kind": kind, "label": self.label,
+               "score": round(float(score), 3), "threshold": self._threshold_now()}
+        try:
+            with self.score_log.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row) + "\n")
+        except OSError:
+            LOG.warning("Gagal menulis %s", self.score_log)
 
     def listen(self, blocks: Iterable[np.ndarray]) -> bool:
         """Konsumsi blok sampai wake word terdengar (True) atau sumber habis (False)."""
@@ -93,7 +140,7 @@ def watch(blocks: Iterable[np.ndarray], detector: WakeWord) -> Iterator[np.ndarr
     """Teruskan blok apa adanya ke perekam; WakeHeard bila "halo brone" terdengar di antaranya."""
     detector.reset()
     for samples in blocks:
-        if detector.feed(samples):
+        if detector.feed(samples, detector.session_threshold):
             LOG.info("Wake word terdeteksi di jendela percakapan (skor=%.2f)", detector.last_score)
             detector.reset()
             raise WakeHeard()

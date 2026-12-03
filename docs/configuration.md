@@ -40,7 +40,10 @@ tidak dibawa ke sini; lihat `docs/decisions.md`.
 | `noise_prop_decrease` | `0.9` | `BRONE_NOISE_PROP_DECREASE` |  |
 | `noise_stationary` | `False` | `BRONE_NOISE_STATIONARY` |  |
 | `kws_model` | `str(ROOT / "models" / "kws" / "halo_brone.onnx")` | `BRONE_KWS_MODEL` | : kosong = mode teks |
-| `kws_threshold` | `0.5` | `BRONE_KWS_THRESHOLD` |  |
+| `kws_threshold` | `0.5` | `BRONE_KWS_THRESHOLD` | : ambang saat tidur (produksi 0.22) |
+| `kws_near_threshold` | `0.2` | `BRONE_KWS_NEAR_THRESHOLD` | : catat skor nyaris ke `runtime/kws_scores.jsonl` (0 = mati) |
+| `kws_session_threshold` | `0.5` | `BRONE_KWS_SESSION_THRESHOLD` | : "halo brone" ulang di dalam sesi dan interupsi |
+| `kws_session_model` | `""` | `BRONE_KWS_SESSION_MODEL` | : model sesi/interupsi; kosong = `kws_model` |
 | `kws_window_s` | `0.0` | `(tetap)` |  |
 | `kws_interrupt` | `True` | `BRONE_KWS_INTERRUPT` | : "halo brone" menghentikan jawaban |
 
