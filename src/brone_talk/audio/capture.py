@@ -23,7 +23,7 @@ from scipy.io import wavfile
 
 from brone_talk.audio.constants import SAMPLE_RATE, VAD_WINDOW
 from brone_talk.audio.devices import device_name, parse_card_nodes, resolve_device
-from brone_talk.audio.endpointing import CaptureLost, Endpointer, StopCapture, Utterance
+from brone_talk.audio.endpointing import AudioSink, CaptureLost, Endpointer, StopCapture, Utterance
 from brone_talk.audio.kws import WakeHeard, WakeWord, watch
 from brone_talk.audio.vad import SileroVad
 from brone_talk.config import AudioConfig
@@ -100,16 +100,19 @@ class Recorder:
                                 speech_limit)
         return endpointer, window_limit
 
-    def record(self, start_s: float = 0.0, wake: WakeWord | None = None) -> Capture | None:
+    def record(self, start_s: float = 0.0, wake: WakeWord | None = None,
+               sink: AudioSink | None = None) -> Capture | None:
         """Satu ucapan. start_s > 0: menyerah (None) bila ucapan belum mulai dalam start_s detik.
 
         wake: model "halo brone" ikut mendengar selama merekam (jendela percakapan); terdengar ->
         tunggu penutur diam lalu WakeHeard.
+        sink: menerima blok ucapan selagi merekam (stream STT). Audio sink sama persis dengan klip
+        hasil, kecuali denoise aktif; pemanggil tidak memberi sink saat BRONE_NOISE_REDUCE=1.
         """
         self.vad.reset()
         if self.backend == "alsa":
-            return self._record_alsa(start_s, wake)
-        return self._record_sounddevice(start_s, wake)
+            return self._record_alsa(start_s, wake, sink)
+        return self._record_sounddevice(start_s, wake, sink)
 
     # -- aliran tanpa batas (wake word, interupsi) ---------------------------------
     def stream(self, stop: Event | None = None) -> Iterator[np.ndarray]:
@@ -191,18 +194,20 @@ class Recorder:
             yield np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
 
     # -- jalur perekaman --------------------------------------------------------
-    def _record_sounddevice(self, start_s: float = 0.0, wake: WakeWord | None = None) -> Capture | None:
+    def _record_sounddevice(self, start_s: float = 0.0, wake: WakeWord | None = None,
+                            sink: AudioSink | None = None) -> Capture | None:
         endpointer, window_limit = self._endpointer(start_s)
         self.telemetry.stage("listening", "start", device=device_name(self.input_device), sample_rate=SAMPLE_RATE)
         LOG.info("Mendengarkan dari %s", device_name(self.input_device))
         blocks = self._sounddevice_blocks(window_limit)
         try:
-            utt = endpointer.run(watch(blocks, wake) if wake else blocks)
+            utt = endpointer.run(watch(blocks, wake) if wake else blocks, sink)
         except StopCapture:
             return None
         return self._finish(utt)
 
-    def _record_alsa(self, start_s: float = 0.0, wake: WakeWord | None = None) -> Capture | None:
+    def _record_alsa(self, start_s: float = 0.0, wake: WakeWord | None = None,
+                     sink: AudioSink | None = None) -> Capture | None:
         endpointer, window_limit = self._endpointer(start_s)
         cards = Path("/proc/asound/cards").read_text(encoding="utf-8")
         pw_node = self._select_pw_node(cards)
@@ -213,7 +218,7 @@ class Recorder:
         stopped = lost = woke = False
         try:
             blocks = self._pipe_blocks(process, window_limit)
-            utt = endpointer.run(watch(blocks, wake) if wake else blocks)
+            utt = endpointer.run(watch(blocks, wake) if wake else blocks, sink)
         except StopCapture:
             stopped = True
         except CaptureLost:
@@ -235,6 +240,8 @@ class Recorder:
             if device:
                 LOG.warning("Capture %s gagal, coba %s", self.alsa_device, device)
                 self.alsa_device = device
+                if sink is not None:
+                    sink.cancel()  # audio dari device yang putus sudah terkirim; ucapan ini pakai klip utuh
                 return self._record_alsa(start_s, wake)
             raise RuntimeError("arecord berhenti sebelum satu window audio diterima")
         return self._finish(utt)

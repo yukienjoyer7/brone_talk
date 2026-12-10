@@ -128,7 +128,7 @@ class KwsRecorder:
     def wait_for_wake(self, detector):
         return self.wakes.pop(0) if self.wakes else False
 
-    def record(self, start_s=0.0, wake=None):
+    def record(self, start_s=0.0, wake=None, sink=None):
         self.starts.append(start_s)
         self.detectors = getattr(self, "detectors", []) + [wake]
         item = self.queue.pop(0) if self.queue else None

@@ -69,7 +69,7 @@ class OfflineSkipTest(unittest.TestCase):
 
     def test_online_uses_mai(self):
         t = make()
-        t._transcribe_mai = lambda path: "UB di mana"
+        t._transcribe_mai = lambda path, stream=None: "UB di mana"
         self.assertEqual(t._transcribe_mai_or_whisper(Path("x.wav")), "UB di mana")
         self.assertEqual(t.last_engine, "mai")
 
@@ -79,7 +79,7 @@ class ProbeTest(unittest.TestCase):
         t = make()
         t.mai_timeout_s = 0.2
 
-        def slow(path):
+        def slow(path, stream=None):
             time.sleep(1.0)  # mis. menunggu kunci probe + kirim di jaringan lambat
             return "terlambat"
 

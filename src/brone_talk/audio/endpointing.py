@@ -6,6 +6,9 @@ silence_limit jendela berturut-turut di bawah threshold, atau setelah window_lim
 
 Sumber audio ditulis sebagai iterator blok sampel. Iterator yang berhenti = batas jendela
 tercapai. StopCapture = diminta berhenti. CaptureLost = sumber audio putus.
+
+sink (10 Des 2026): setiap jendela yang masuk ke ucapan (preroll ikut) juga diteruskan ke sink, supaya
+STT cloud menerima audio selagi penutur masih bicara (stt/stream.py).
 """
 
 from __future__ import annotations
@@ -38,6 +41,12 @@ class VadModel(Protocol):
     def probability(self, samples: np.ndarray) -> float: ...
 
 
+class AudioSink(Protocol):
+    def push(self, samples: np.ndarray) -> None: ...
+
+    def cancel(self) -> None: ...
+
+
 class Telemetry(Protocol):
     def vad(self, status: str, rms_float: float) -> None: ...
 
@@ -65,8 +74,11 @@ class Endpointer:
         # waktu tunggu sebelum bicara, jadi tanpa ini ucapan bisa max + start, 26 Okt 2026)
         self.speech_limit = speech_limit
 
-    def run(self, source: Iterable[np.ndarray]) -> Utterance:
-        """Konsumsi jendela dari source sampai ucapan selesai atau batas jendela tercapai."""
+    def run(self, source: Iterable[np.ndarray], sink: AudioSink | None = None) -> Utterance:
+        """Konsumsi jendela dari source sampai ucapan selesai atau batas jendela tercapai.
+
+        sink: menerima jendela yang sama dengan utt.frames, berurutan, begitu jendela itu masuk ucapan.
+        """
         preroll: deque[np.ndarray] = deque(maxlen=PREROLL_WINDOWS)
         utt = Utterance()
         speaking = False
@@ -89,12 +101,17 @@ class Endpointer:
                         speaking = True
                         speech_tick = tick
                         utt.frames.extend(preroll)
+                        if sink is not None:
+                            for frame in preroll:
+                                sink.push(frame)
                         utt.speech_start = (tick - len(preroll) + 1) * VAD_WINDOW
                         silent_windows = 0
                         self.telemetry.stage("listening", "speech", rms=round(rms * 32768, 1))
                         LOG.info("Ucapan terdeteksi")
                 else:
                     utt.frames.append(samples)
+                    if sink is not None:
+                        sink.push(samples)
                     if probability < self.threshold:
                         silent_windows += 1
                         if silent_windows >= self.silence_limit:

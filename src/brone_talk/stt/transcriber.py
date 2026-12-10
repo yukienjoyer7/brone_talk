@@ -1,7 +1,7 @@
 """Transkripsi ucapan: MAI-Transcribe-2 (cloud, Voice Live) dengan cadangan faster-whisper lokal.
 
-Dipindah dari brone_talk.py (v4). Hanya __init__ yang ditulis ulang untuk membaca config;
-logika transkripsi, penjaga koneksi, dan cadangan tidak berubah.
+Dipindah dari brone_talk.py (v4). Sejak 10 Des 2026 audio Voice Live dialirkan selama merekam
+(stt/stream.py); klip utuh tetap dipakai bila stream gagal, lalu whisper.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from brone_talk.config import MaiConfig, SttConfig
 from brone_talk.stt.confidence import stt_confidence_from_segments
 from brone_talk.stt.corrections import _mai_fix, _stt_fix
 from brone_talk.stt.filters import stt_prompt_terms, stt_vocab
+from brone_talk.stt.stream import MaiStream, StreamFailed
 from brone_talk.telemetry import Telemetry
 
 LOG = logging.getLogger("brone-talk")
@@ -84,6 +85,14 @@ def has_default_route(route_file: str = "/proc/net/route") -> bool:
         return True
 
 
+class VoiceLiveClosed(Exception):
+    """Koneksi Voice Live putus saat menunggu transkrip. committed: server sudah menerima commit."""
+
+    def __init__(self, committed: bool) -> None:
+        super().__init__("Voice Live: koneksi putus saat menunggu transkrip")
+        self.committed = committed
+
+
 class Transcriber:
     def __init__(self, stt: SttConfig, mai: MaiConfig, telemetry: Telemetry) -> None:
         self.telemetry = telemetry
@@ -125,6 +134,8 @@ class Transcriber:
             # tanpa menunggu timeout 3.5 s. Probe tetap jalan; berhasil -> kembali ke MAI.
             self.mai_probe_timeout_s = mai.probe_timeout_s
             self.mai_offline_probe_s = mai.offline_probe_s
+            # 10 Des 2026: audio dialirkan ke Voice Live selama merekam (stt/stream.py); 0 = klip utuh
+            self.mai_stream = mai.stream
             self.cloud_online = True
             self._mai_skip_auth = False
             env_phrases = [t.strip() for t in mai.phrases.split(",") if t.strip()]
@@ -140,6 +151,7 @@ class Transcriber:
             raise RuntimeError("BRONE_STT_BACKEND harus 'mai' atau 'whisper'")
         # waktu (monotonic) probe internet terakhir yang berhasil; dibaca mesin jawaban (LLM cloud)
         self.last_probe_ok = 0.0
+        self.last_upload = ""  # cara audio sampai ke MAI pada ucapan terakhir: "stream" | "klip"
         self.last_engine = "whisper"
         self.last_raw = ""
         self.model_name = stt.whisper_model
@@ -194,21 +206,36 @@ class Transcriber:
         )
         LOG.info("faster-whisper %s siap dalam %.1fs", self.model_name, time.perf_counter() - started)
 
-    def transcribe(self, audio_path: Path) -> str:
+    def open_stream(self) -> MaiStream | None:
+        """Stream Voice Live untuk satu ucapan, atau None bila ucapan ini tidak akan dikirim ke MAI."""
+        if self.backend != "mai" or self.mai_provider != "voicelive" or not self.mai_stream:
+            return None
+        if not self.cloud_online or time.monotonic() < self.mai_skip_until:
+            return None
+        return MaiStream(self)
+
+    def transcribe(self, audio_path: Path, stream: MaiStream | None = None) -> str:
+        """Transkrip klip. stream: audio yang sama sudah dialirkan ke Voice Live selama merekam."""
         model_label = self.mai_active_model if self.backend == "mai" else self.model_name
         self.telemetry.stage("stt", "start", model=model_label, backend=self.backend)
         started = time.perf_counter()
-        if self.backend == "mai":
-            text = self._transcribe_mai_or_whisper(audio_path)
-        else:
-            text = self._transcribe_whisper(audio_path)
-            self.last_engine, self.last_raw = "whisper", text
+        self.last_upload = ""
+        try:
+            if self.backend == "mai":
+                text = self._transcribe_mai_or_whisper(audio_path, stream)
+            else:
+                text = self._transcribe_whisper(audio_path)
+                self.last_engine, self.last_raw = "whisper", text
+        finally:
+            if stream is not None:
+                stream.cancel()  # whisper/cloud dilewati: lepaskan koneksi yang dipegang stream
         model_label = self.mai_active_model if self.last_engine == "mai" else self.model_name
+        upload = self.last_upload if self.last_engine == "mai" else ""
         if self.fix_enabled:
             text = _stt_fix(text)
         elapsed_ms = round((time.perf_counter() - started) * 1000)
-        self.telemetry.stage("stt", "done", ms=elapsed_ms, text=text[:200], model=model_label)
-        LOG.info("STT %.2fs: %r", elapsed_ms / 1000, text)
+        self.telemetry.stage("stt", "done", ms=elapsed_ms, text=text[:200], model=model_label, upload=upload)
+        LOG.info("STT %.2fs%s: %r", elapsed_ms / 1000, f" ({upload})" if upload else "", text)
         return text
 
     def _transcribe_whisper(self, audio_path: Path) -> str:
@@ -249,11 +276,11 @@ class Transcriber:
             text = "".join(kept).strip()
         return text
 
-    def _transcribe_mai_or_whisper(self, audio_path: Path) -> str:
+    def _transcribe_mai_or_whisper(self, audio_path: Path, stream: MaiStream | None = None) -> str:
         """Cloud dulu; gagal apa pun (tanpa internet, timeout, HTTP error) -> whisper pada klip yang sama."""
         if self.cloud_online and time.monotonic() >= self.mai_skip_until:
             try:
-                self.last_raw = self._mai_within_deadline(audio_path)
+                self.last_raw = self._mai_within_deadline(audio_path, stream)
                 self.last_engine = "mai"
                 return _mai_fix(self.last_raw)
             except Exception as exc:
@@ -268,7 +295,7 @@ class Transcriber:
         self.last_raw = self._transcribe_whisper(audio_path)
         return self.last_raw
 
-    def _mai_within_deadline(self, audio_path: Path) -> str:
+    def _mai_within_deadline(self, audio_path: Path, stream: MaiStream | None = None) -> str:
         """_transcribe_mai dengan SATU tenggat total BRONE_MAI_TIMEOUT_SECONDS sejak ucapan selesai.
 
         26 Okt 2026: batas lama hanya per fase (menunggu kunci probe, buka koneksi, kirim, tunggu transkrip),
@@ -280,7 +307,7 @@ class Transcriber:
 
         def run() -> None:
             try:
-                box["text"] = self._transcribe_mai(audio_path)
+                box["text"] = self._transcribe_mai(audio_path, stream)
             except BaseException as exc:  # noqa: BLE001 - diteruskan ke thread utama
                 box["error"] = exc
             finally:
@@ -293,11 +320,12 @@ class Transcriber:
             raise box["error"]
         return box["text"]
 
-    def _transcribe_mai(self, audio_path: Path) -> str:
+    def _transcribe_mai(self, audio_path: Path, stream: MaiStream | None = None) -> str:
         if self.mai_provider == "voicelive":
-            text = self._transcribe_voicelive(audio_path)
+            text = self._transcribe_voicelive(audio_path, stream)
             self._set_mai_stats([])
             return text
+        self.last_upload = "klip"
         audio = audio_path.read_bytes()
         if self.mai_provider == "azure":
             definition: dict[str, Any] = {"enhancedMode": {"enabled": True, "model": self.mai_model}}
@@ -461,31 +489,29 @@ class Transcriber:
             # online: ping tiap keepalive_s; offline: coba tiap offline_probe_s agar pemulihan cepat
             time.sleep(self.mai_keepalive_s if self.cloud_online else self.mai_offline_probe_s)
 
-    def _transcribe_voicelive(self, audio_path: Path) -> str:
+    def _transcribe_voicelive(self, audio_path: Path, stream: MaiStream | None = None) -> str:
+        if stream is not None and stream.started:
+            try:
+                text = stream.finish(self.mai_timeout_s)
+                self.last_upload = "stream"
+                return text
+            except StreamFailed as exc:
+                LOG.info("Stream MAI tidak dipakai (%s); klip utuh dikirim", exc)
+                self.telemetry.stage("stt", "stream_failed", detail=str(exc)[:200])
+        self.last_upload = "klip"
         with self._vl_lock:
             return self._transcribe_voicelive_locked(audio_path)
 
-    def _transcribe_voicelive_locked(self, audio_path: Path, retry: bool = True) -> str:
+    def _voicelive_connection(self, timeout: float) -> tuple[Any, bool]:
+        """(koneksi, dipakai ulang). Buka di jalur ucapan hanya kalau penjaga belum menyiapkan koneksi."""
+        if self._vl_ws is not None and time.monotonic() - self._vl_opened < self.mai_ws_max_age_s:
+            return self._vl_ws, True
+        return self._voicelive_open(timeout), False
+
+    def _voicelive_receive(self, ws: Any) -> str:
+        """Tunggu transkrip setelah input_audio_buffer.commit. Koneksi putus -> VoiceLiveClosed."""
         from websockets.exceptions import ConnectionClosed
 
-        with wave.open(str(audio_path)) as handle:
-            if (handle.getframerate(), handle.getsampwidth(), handle.getnchannels()) != (SAMPLE_RATE, 2, 1):
-                raise RuntimeError("Voice Live: klip harus PCM16 mono 16 kHz")
-            pcm = handle.readframes(handle.getnframes())
-        reused = self._vl_ws is not None and time.monotonic() - self._vl_opened < self.mai_ws_max_age_s
-        # Buka di jalur ucapan hanya kalau penjaga belum menyiapkan koneksi; batasnya batas transkrip.
-        ws = self._vl_ws if reused else self._voicelive_open(self.mai_timeout_s)
-        try:
-            for i in range(0, len(pcm), 2 * SAMPLE_RATE):  # potongan 1 detik
-                ws.send(json.dumps({"type": "input_audio_buffer.append",
-                                    "audio": base64.b64encode(pcm[i:i + 2 * SAMPLE_RATE]).decode("ascii")}))
-            ws.send(json.dumps({"type": "input_audio_buffer.commit"}))
-        except ConnectionClosed:
-            self._voicelive_close()
-            if not (reused and retry):
-                raise
-            # Koneksi lama ditutup server saat menganggur: buka baru sekali, kirim ulang.
-            return self._transcribe_voicelive_locked(audio_path, retry=False)
         deadline = time.monotonic() + self.mai_timeout_s
         item_id = None
         try:
@@ -502,9 +528,33 @@ class Transcriber:
                     return (event.get("transcript") or "").strip()
                 elif kind in ("error", "conversation.item.input_audio_transcription.failed"):
                     raise RuntimeError(f"Voice Live {kind}: {json.dumps(event)[:200]}")
+        except ConnectionClosed as exc:
+            raise VoiceLiveClosed(committed=item_id is not None) from exc
+
+    def _transcribe_voicelive_locked(self, audio_path: Path, retry: bool = True) -> str:
+        from websockets.exceptions import ConnectionClosed
+
+        with wave.open(str(audio_path)) as handle:
+            if (handle.getframerate(), handle.getsampwidth(), handle.getnchannels()) != (SAMPLE_RATE, 2, 1):
+                raise RuntimeError("Voice Live: klip harus PCM16 mono 16 kHz")
+            pcm = handle.readframes(handle.getnframes())
+        ws, reused = self._voicelive_connection(self.mai_timeout_s)
+        try:
+            for i in range(0, len(pcm), 2 * SAMPLE_RATE):  # potongan 1 detik
+                ws.send(json.dumps({"type": "input_audio_buffer.append",
+                                    "audio": base64.b64encode(pcm[i:i + 2 * SAMPLE_RATE]).decode("ascii")}))
+            ws.send(json.dumps({"type": "input_audio_buffer.commit"}))
         except ConnectionClosed:
             self._voicelive_close()
-            if not (reused and retry and item_id is None):
+            if not (reused and retry):
+                raise
+            # Koneksi lama ditutup server saat menganggur: buka baru sekali, kirim ulang.
+            return self._transcribe_voicelive_locked(audio_path, retry=False)
+        try:
+            return self._voicelive_receive(ws)
+        except VoiceLiveClosed as exc:
+            self._voicelive_close()
+            if not (reused and retry and not exc.committed):
                 raise
             return self._transcribe_voicelive_locked(audio_path, retry=False)
         except Exception:

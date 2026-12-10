@@ -66,6 +66,16 @@ Isi kosong (`BRONE_KWS_MODEL=`) = mode lama (nama disebut di teks STT). Model ti
 
 ## STT
 
+- **Audio dialirkan ke MAI selama penutur bicara (10 Des 2026).** Setiap jendela VAD yang masuk ke
+  ucapan (preroll ikut) langsung dikirim ke Voice Live lewat thread pengirim (`stt/stream.py`); saat
+  ucapan selesai hanya `commit` lalu menunggu transkrip. Sebelumnya klip utuh baru diunggah setelah
+  endpointing, jadi waktu unggah ikut menambah latensi STT. Model tetap MAI-Transcribe-2. Audio yang
+  dialirkan sama persis dengan WAV klip; denoise (`BRONE_NOISE_REDUCE=1`) mematikan stream karena klip
+  diubah setelah rekam. Stream gagal (koneksi putus, kunci sedang dipakai probe, error server) -> klip
+  utuh dikirim seperti dulu dalam tenggat yang sama, lalu whisper. Ucapan yang dibuang (terlalu pendek,
+  "halo brone" di tengah, mic putus) mengirim `input_audio_buffer.clear`; tanpa konfirmasi, koneksi
+  ditutup supaya event sisa tidak terbaca sebagai transkrip ucapan berikutnya. Telemetri `stt done`
+  memuat `upload` (`stream`/`klip`) untuk membandingkan latensi; `BRONE_MAI_STREAM=0` = cara lama.
 - **Tenggat MAI total (26 Okt 2026).** `BRONE_MAI_TIMEOUT_SECONDS` (3,5 s) kini berlaku untuk
   seluruh upaya cloud: menunggu kunci probe, membuka koneksi, kirim, dan menunggu transkrip. Panggilan
   berjalan di thread; lewat tenggat, klip langsung ke whisper. Sebelumnya batasnya per fase, dan STT

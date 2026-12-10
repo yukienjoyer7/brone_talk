@@ -111,6 +111,8 @@ class MaiConfig:
     api_key: str = ""  # BRONE_MAI_API_KEY (dari mai.env, jangan di repo)
     endpoint: str = "https://japanwest.api.cognitive.microsoft.com"  # BRONE_MAI_ENDPOINT
     timeout_s: float = 3.5  # BRONE_MAI_TIMEOUT_SECONDS
+    # 10 Des 2026: audio dialirkan ke Voice Live selama penutur bicara; 0 = klip utuh setelah ucapan selesai
+    stream: bool = True  # BRONE_MAI_STREAM
     connect_timeout_s: float = 6.0  # BRONE_MAI_CONNECT_TIMEOUT_SECONDS
     dns_timeout_s: float = 1.5  # BRONE_MAI_DNS_TIMEOUT_SECONDS
     # Pemantau internet (26 Okt 2026): rute default + ping MAI tiap keepalive_s; gagal -> STT langsung whisper.
@@ -251,6 +253,7 @@ class Settings:
             api_key=_str(env, "BRONE_MAI_API_KEY", m.api_key),
             endpoint=_str(env, "BRONE_MAI_ENDPOINT", m.endpoint).rstrip("/"),
             timeout_s=_float(env, "BRONE_MAI_TIMEOUT_SECONDS", m.timeout_s),
+            stream=_flag(env, "BRONE_MAI_STREAM", m.stream),
             connect_timeout_s=_float(env, "BRONE_MAI_CONNECT_TIMEOUT_SECONDS", m.connect_timeout_s),
             dns_timeout_s=_float(env, "BRONE_MAI_DNS_TIMEOUT_SECONDS", m.dns_timeout_s),
             keepalive_s=_float(env, "BRONE_MAI_KEEPALIVE_SECONDS", m.keepalive_s),

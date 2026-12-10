@@ -33,6 +33,7 @@ from brone_talk.engine.answer import AnswerEngine, EngineConfig
 from brone_talk.nlu.wake import NAME_RE, SESSION_END_RE, call_text, clock_answer, collapse_repeats
 from brone_talk.session import Decision, Outcome, Session, decide
 from brone_talk.stt.filters import stt_garbage_reason, stt_strip_prompt_sentence
+from brone_talk.stt.stream import MaiStream
 from brone_talk.stt.transcriber import Transcriber
 from brone_talk.telemetry import Telemetry
 from brone_talk.text import stt_tokens
@@ -371,8 +372,18 @@ class TalkService:
         return self._addressing(cleaned)
 
     def _record_and_transcribe(self, start_s: float = 0.0, wake: WakeWord | None = None) -> str:
+        # 10 Des 2026: audio dialirkan ke MAI selama merekam. Klip yang didenoise berbeda dari audio mentah
+        # yang dialirkan, jadi denoise = klip utuh. Ucapan yang tidak sampai ke STT membatalkan stream.
+        stream = None if self.settings.audio.noise_reduce else self.transcriber.open_stream()
         try:
-            capture = self.recorder.record(start_s, wake) if wake else self.recorder.record(start_s)
+            return self._capture_and_transcribe(start_s, wake, stream)
+        finally:
+            if stream is not None:
+                stream.cancel()
+
+    def _capture_and_transcribe(self, start_s: float, wake: WakeWord | None, stream: MaiStream | None) -> str:
+        try:
+            capture = self.recorder.record(start_s, wake, sink=stream)
         except WakeHeard:
             raise
         except Exception as exc:
@@ -385,7 +396,7 @@ class TalkService:
             return ""
         self._expire_await(time.monotonic() - capture.duration_s)
         try:
-            return self.transcriber.transcribe(capture.path)
+            return self.transcriber.transcribe(capture.path, stream)
         except Exception as exc:
             self.telemetry.stage("error", "stt", detail=str(exc)[:200])
             LOG.exception("STT gagal")

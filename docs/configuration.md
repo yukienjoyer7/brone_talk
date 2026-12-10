@@ -77,6 +77,7 @@ tidak dibawa ke sini; lihat `docs/decisions.md`.
 | `api_key` | `""` | `BRONE_MAI_API_KEY` | (dari mai.env, jangan di repo) |
 | `endpoint` | `"https://japanwest.api.cognitive.microsoft.com"` | `BRONE_MAI_ENDPOINT` |  |
 | `timeout_s` | `3.5` | `BRONE_MAI_TIMEOUT_SECONDS` |  |
+| `stream` | `True` | `BRONE_MAI_STREAM` | : audio dialirkan selama bicara; 0 = klip utuh |
 | `connect_timeout_s` | `6.0` | `BRONE_MAI_CONNECT_TIMEOUT_SECONDS` |  |
 | `dns_timeout_s` | `1.5` | `BRONE_MAI_DNS_TIMEOUT_SECONDS` |  |
 | `keepalive_s` | `5.0` | `BRONE_MAI_KEEPALIVE_SECONDS` |  |

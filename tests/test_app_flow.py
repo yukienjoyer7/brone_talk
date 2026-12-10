@@ -25,7 +25,7 @@ class FakeRecorder:
         self.path = path
         self.queue = []
 
-    def record(self, start_s=0.0):
+    def record(self, start_s=0.0, wake=None, sink=None):
         return self.queue.pop(0) if self.queue else None
 
 
@@ -37,7 +37,10 @@ class FakeTranscriber:
         self.prompt_terms = frozenset()
         self.filter_enabled = False  # filter sampah diuji terpisah (tests/test_stt_golden.py)
 
-    def transcribe(self, path):
+    def open_stream(self):
+        return None
+
+    def transcribe(self, path, stream=None):
         return self.queue.pop(0)
 
 
