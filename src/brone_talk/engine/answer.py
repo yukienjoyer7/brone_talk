@@ -31,6 +31,7 @@ from brone_talk.engine.llm import (
     LLMBackend,
     SYSTEM_PROMPT,
     parse_llm_json,
+    trim_response,
     validate_chat_json,
     validate_rag_json,
 )
@@ -289,6 +290,10 @@ class AnswerEngine:
             rec["llm_response"] = response
             return self._result("tolak_grounding_obrolan", MSG_CHAT_FALLBACK, expr.HAPPY, rec, t0)
         response = _SELF_RE.sub("Bron", response)
+        trimmed = trim_response(response, max_words=30, max_sentences=2)
+        if trimmed != response:
+            rec["trimmed"] = True
+            response = trimmed
         ask_back = (parsed.get("tanya_balik") is True) and response.endswith("?") and not replying_to
         return self._result(f"obrolan_{rec['chat_llm']['backend']}", response,
                             _expression(parsed.get("expression"), expr.HAPPY), rec, t0, ask_back)
@@ -403,6 +408,10 @@ class AnswerEngine:
         response = parsed["response"].strip()
         if parsed["answerable"] is False or not response:
             return self._chat_or_refuse(text, replying_to, "tolak_llm", rec, t0)
+        trimmed = trim_response(response, max_words=40)
+        if trimmed != response:
+            rec["trimmed"] = True
+            response = trimmed
         if self.cfg.grounding:
             problems = grounding_problems(response, context, text)
             if problems:

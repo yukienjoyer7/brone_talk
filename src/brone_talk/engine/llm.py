@@ -111,10 +111,12 @@ class LLMBackend:
             "ms": round((time.perf_counter() - t0) * 1000), "prompt_tokens": usage.get("prompt_tokens"),
             "gen_tokens": usage.get("completion_tokens")}
 
+
 _RAG_KEYS = frozenset({"abaikan", "answerable", "response", "expression"})
 _CHAT_KEYS = frozenset({"jenis", "response", "expression", "tanya_balik"})
 _CHAT_KINDS = frozenset({"obrolan", "info", "abaikan"})
 _VALID_EXPRESSIONS = frozenset(expr.SPOKEN) | frozenset(expr.ALIASES)
+_SENT_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
 
 def _valid_expression(value: object) -> bool:
@@ -170,3 +172,36 @@ def validate_chat_json(obj: dict) -> dict | None:
     if obj["jenis"].strip().lower() in ("info", "abaikan") and obj["response"].strip():
         return None
     return obj
+
+
+def trim_response(text: str, max_words: int, max_sentences: int | None = None) -> str:
+    """Potong jawaban LLM agar mematuhi batas kalimat dan kata secara rapi untuk TTS."""
+    clean = " ".join(text.split())
+    if not clean:
+        return ""
+    if max_sentences is not None:
+        sents = [s.strip() for s in _SENT_SPLIT_RE.split(clean) if s.strip()]
+        if len(sents) > max_sentences:
+            clean = " ".join(sents[:max_sentences])
+    words = clean.split()
+    if len(words) <= max_words:
+        return clean
+    # Coba potong di batas kalimat yang masih muat dalam max_words
+    sents = [s.strip() for s in _SENT_SPLIT_RE.split(clean) if s.strip()]
+    kept: list[str] = []
+    used = 0
+    for s in sents:
+        sw = len(s.split())
+        if kept and used + sw > max_words:
+            break
+        if sw <= max_words:
+            kept.append(s)
+            used += sw
+        else:
+            break
+    if kept:
+        return " ".join(kept)
+    trimmed = " ".join(words[:max_words]).rstrip(",;:-")
+    if trimmed and trimmed[-1] not in ".!?":
+        trimmed += "."
+    return trimmed
