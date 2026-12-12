@@ -230,3 +230,28 @@ FAQ dan obrolan tetap tidak terpengaruh. Catatan 20 Nov di atas ("offline -> lan
   `shock` dipakai hemat. FAQ boleh punya field `ekspresi` di `knowledge.yaml` (contoh `semester-ganjil` "belum ada
   informasinya" -> `sad`); `tests/test_expressions.py` menolak jawaban tetap berisi permintaan maaf yang berekspresi
   `happy`/`happier`.
+
+## Penguatan kontrak JSON LLM, envelope API, dan batas panjang (12 Des 2026)
+
+Berdasarkan pengujian sistematis 96 kasus LLM (tab Dion: faithfulness RAG, persona obrolan, kontrak JSON,
+prompt injection, routing, fault handling, dan performa `deepseek-flash`), ditemukan 11 kegagalan pada
+validasi respons dan penanganan kesalahan yang kini ditutup di `engine/llm.py` dan `engine/answer.py`:
+
+- **Penjagaan envelope API (`LLMBackend.chat`)**: `res` harus berupa dict dan `choices[0]` (jika tidak
+  kosong) harus dict berisi `message` dict. Sebelumnya `{"choices": [null]}` atau `{"choices": "bad"}`
+  melempar `AttributeError` yang tidak termasuk `_LLM_ERRORS` dan bisa menjatuhkan giliran. Kini melempar
+  `ValueError` yang ditangkap `_ask_llm()` secara aman (`LLM-F-11`).
+- **Parsing JSON ketat tanpa markdown fence (`parse_llm_json`)**: tidak lagi mengekstrak objek lewat
+  regex `\{.*\}` dari blok ```` ```json ````; hanya menerima satu objek JSON mentah (`{...}`). Aman
+  karena DeepSeek dipanggil dengan `response_format={"type": "json_object"}` (`LLM-J-08`, `LLM-J-09`).
+- **Validasi skema RAG dan obrolan (`validate_rag_json`, `validate_chat_json`)**:
+  - Menolak key tambahan di luar skema yang diizinkan (`LLM-J-06`), key wajib yang hilang (`answerable` /
+    `jenis` / `response`, `LLM-J-02`), tipe salah termasuk string boolean `"false"` (`LLM-J-03`,
+    `LLM-J-11`) dan `response` bukan string (`LLM-J-05`), nilai `expression` di luar `SPOKEN`/`ALIASES`
+    (`LLM-J-04`), serta kontradiksi logis (`answerable=false` atau `jenis=info|abaikan` dengan `response`
+    tidak kosong, `LLM-J-07`, `LLM-J-12`).
+- **Guardrail panjang pasca-LLM (`trim_response`)**: sebelumnya 2/20 (10%) prompt obrolan panjang melebihi
+  batas prompt (`LLM-P-05`). Kini jawaban RAG dipotong rapi ke maks 40 kata dan jawaban obrolan ke maks
+  30 kata / 2 kalimat pada batas kalimat/kata sebelum TTS (`LLM-J-13`, `LLM-J-14`, `LLM-P-05`), dengan
+  penanda `rec["trimmed"] = True` di log giliran.
+- Unit test baru ditambahkan di `tests/test_llm_contract.py` (6 kasus).
