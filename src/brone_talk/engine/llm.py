@@ -92,9 +92,21 @@ class LLMBackend:
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         t0 = time.perf_counter()
         res = _http_json(self.url, body, timeout=self.timeout_s, headers=headers)
-        choice = (res.get("choices") or [{}])[0]
-        usage = res.get("usage") or {}
-        return str(choice.get("message", {}).get("content", "")), {
+        if not isinstance(res, dict):
+            raise ValueError("Respons API LLM bukan objek JSON")
+        choices = res.get("choices")
+        if choices is None or choices == []:
+            content = ""
+        elif isinstance(choices, list) and isinstance(choices[0], dict):
+            msg = choices[0].get("message")
+            if not isinstance(msg, dict):
+                raise ValueError("Field message di choices[0] bukan objek")
+            raw_content = msg.get("content", "")
+            content = raw_content if isinstance(raw_content, str) else ""
+        else:
+            raise ValueError("Format choices API LLM tidak valid")
+        usage = res.get("usage") if isinstance(res.get("usage"), dict) else {}
+        return content, {
             "ms": round((time.perf_counter() - t0) * 1000), "prompt_tokens": usage.get("prompt_tokens"),
             "gen_tokens": usage.get("completion_tokens")}
 
