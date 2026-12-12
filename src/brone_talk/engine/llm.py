@@ -7,6 +7,7 @@ import re
 import time
 
 
+from brone_talk import expressions as expr
 from brone_talk.engine.util import _http_json
 from brone_talk.expressions import PROMPT_GUIDE
 
@@ -110,13 +111,62 @@ class LLMBackend:
             "ms": round((time.perf_counter() - t0) * 1000), "prompt_tokens": usage.get("prompt_tokens"),
             "gen_tokens": usage.get("completion_tokens")}
 
+_RAG_KEYS = frozenset({"abaikan", "answerable", "response", "expression"})
+_CHAT_KEYS = frozenset({"jenis", "response", "expression", "tanya_balik"})
+_CHAT_KINDS = frozenset({"obrolan", "info", "abaikan"})
+_VALID_EXPRESSIONS = frozenset(expr.SPOKEN) | frozenset(expr.ALIASES)
+
+
+def _valid_expression(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    name = value.strip().lower().replace(" ", "_").replace("-", "_")
+    return name in _VALID_EXPRESSIONS
+
+
 def parse_llm_json(raw: str) -> dict | None:
-    raw = raw.strip()
-    m = re.search(r"\{.*\}", raw, re.S)
-    if not m:
+    """Parse satu objek JSON mentah tanpa markdown fence atau teks tambahan."""
+    text = raw.strip()
+    if not (text.startswith("{") and text.endswith("}")):
         return None
     try:
-        obj = json.loads(m.group(0))
+        obj = json.loads(text)
     except json.JSONDecodeError:
         return None
     return obj if isinstance(obj, dict) else None
+
+
+def validate_rag_json(obj: dict) -> dict | None:
+    """Validasi kontrak JSON untuk respons RAG (SYSTEM_PROMPT)."""
+    if not isinstance(obj, dict) or not set(obj).issubset(_RAG_KEYS):
+        return None
+    if "answerable" not in obj or "response" not in obj:
+        return None
+    if not isinstance(obj["answerable"], bool) or not isinstance(obj["response"], str):
+        return None
+    if "abaikan" in obj and not isinstance(obj["abaikan"], bool):
+        return None
+    if "expression" in obj and not _valid_expression(obj["expression"]):
+        return None
+    if obj["answerable"] is False and obj["response"].strip():
+        return None
+    return obj
+
+
+def validate_chat_json(obj: dict) -> dict | None:
+    """Validasi kontrak JSON untuk respons obrolan (CHAT_PROMPT)."""
+    if not isinstance(obj, dict) or not set(obj).issubset(_CHAT_KEYS):
+        return None
+    if "jenis" not in obj or "response" not in obj:
+        return None
+    if not isinstance(obj["jenis"], str) or obj["jenis"].strip().lower() not in _CHAT_KINDS:
+        return None
+    if not isinstance(obj["response"], str):
+        return None
+    if "tanya_balik" in obj and not isinstance(obj["tanya_balik"], bool):
+        return None
+    if "expression" in obj and not _valid_expression(obj["expression"]):
+        return None
+    if obj["jenis"].strip().lower() in ("info", "abaikan") and obj["response"].strip():
+        return None
+    return obj

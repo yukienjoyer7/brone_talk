@@ -26,7 +26,14 @@ from brone_talk.engine.servers import Embedder
 from brone_talk.engine.entities import EntityMatcher
 from brone_talk.engine.faq import FaqIndex, load_smalltalk
 from brone_talk.engine.retrieval import DenseRetriever
-from brone_talk.engine.llm import CHAT_PROMPT, LLMBackend, SYSTEM_PROMPT, parse_llm_json
+from brone_talk.engine.llm import (
+    CHAT_PROMPT,
+    LLMBackend,
+    SYSTEM_PROMPT,
+    parse_llm_json,
+    validate_chat_json,
+    validate_rag_json,
+)
 from brone_talk.engine.grounding import grounding_problems
 from brone_talk.messages import MSG_CHAT_FALLBACK, MSG_MOTION, MSG_NOT_UNDERSTOOD, MSG_NO_INFO, MSG_SERVICE_DOWN
 from brone_talk.engine.util import LOG
@@ -198,8 +205,8 @@ class AnswerEngine:
         return chosen
 
     def _ask_llm(self, messages: list[dict], rec: dict, key: str,
-                 temperature: float = 0.1) -> tuple[dict | None, list[str]]:
-        """Tanya backend cloud; kembalikan JSON yang valid.
+                 temperature: float = 0.1, validator: Any = None) -> tuple[dict | None, list[str]]:
+        """Tanya backend cloud; kembalikan JSON yang valid sesuai kontrak.
 
         rec[key] = backend terakhir yang menjawab; kembalian (json atau None, daftar galat).
         """
@@ -216,7 +223,7 @@ class AnswerEngine:
                 continue
             rec[key] = {"backend": be.name, **stats}
             parsed = parse_llm_json(raw)
-            if parsed is not None:
+            if parsed is not None and (validator is None or validator(parsed) is not None):
                 return parsed, errors
             errors.append(f"{be.name}: JSON tidak valid {raw[:80]!r}")
         return None, errors
@@ -234,7 +241,7 @@ class AnswerEngine:
         if replying_to:
             user = f"BRON SEBELUMNYA BERKATA: {replying_to}\n{user}"
         messages = [{"role": "system", "content": CHAT_PROMPT}, {"role": "user", "content": user}]
-        parsed, errors = self._ask_llm(messages, rec, "smalltalk_llm", temperature=0.0)
+        parsed, errors = self._ask_llm(messages, rec, "smalltalk_llm", temperature=0.0, validator=validate_chat_json)
         kind = str((parsed or {}).get("jenis", "")).lower()
         rec["smalltalk_check"] = kind or ("gagal: " + "; ".join(errors))[:160]
         return kind == "abaikan"
@@ -262,15 +269,15 @@ class AnswerEngine:
         if replying_to:
             user = f"BRON SEBELUMNYA BERKATA: {replying_to}\n{user}"
         messages = [{"role": "system", "content": CHAT_PROMPT}, {"role": "user", "content": user}]
-        parsed, errors = self._ask_llm(messages, rec, "chat_llm", temperature=0.7)
+        parsed, errors = self._ask_llm(messages, rec, "chat_llm", temperature=0.7, validator=validate_chat_json)
         if errors:
             rec["chat_errors"] = errors
         if parsed is None:
             if self._silent_offline(text, rec):
                 return self._result("abaikan", "", expr.IDLE, rec, t0)
             return self._result(refusal_route, MSG_NO_INFO, expr.SAD, rec, t0)
-        kind = str(parsed.get("jenis", "")).lower()
-        response = str(parsed.get("response", "")).strip()
+        kind = parsed["jenis"].strip().lower()
+        response = parsed["response"].strip()
         rec["chat_kind"] = kind
         if kind == "abaikan":
             return self._result("abaikan", "", expr.IDLE, rec, t0)
@@ -282,7 +289,7 @@ class AnswerEngine:
             rec["llm_response"] = response
             return self._result("tolak_grounding_obrolan", MSG_CHAT_FALLBACK, expr.HAPPY, rec, t0)
         response = _SELF_RE.sub("Bron", response)
-        ask_back = bool(parsed.get("tanya_balik")) and response.endswith("?") and not replying_to
+        ask_back = (parsed.get("tanya_balik") is True) and response.endswith("?") and not replying_to
         return self._result(f"obrolan_{rec['chat_llm']['backend']}", response,
                             _expression(parsed.get("expression"), expr.HAPPY), rec, t0, ask_back)
 
@@ -376,7 +383,7 @@ class AnswerEngine:
         context = self._context(ranked)
         messages = [{"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": f"KONTEKS:\n{context}\n\nPERTANYAAN: {text}"}]
-        parsed, errors = self._ask_llm(messages, rec, "llm")
+        parsed, errors = self._ask_llm(messages, rec, "llm", validator=validate_rag_json)
         if errors:
             rec["llm_errors"] = errors
         if parsed is None:
@@ -393,8 +400,8 @@ class AnswerEngine:
 
         if parsed.get("abaikan") is True:  # 20 Nov 2026: obrolan latar / bukan untuk Bron -> diam
             return self._result("abaikan", "", expr.IDLE, rec, t0)
-        response = str(parsed.get("response", "")).strip()
-        if parsed.get("answerable") is False or not response:
+        response = parsed["response"].strip()
+        if parsed["answerable"] is False or not response:
             return self._chat_or_refuse(text, replying_to, "tolak_llm", rec, t0)
         if self.cfg.grounding:
             problems = grounding_problems(response, context, text)
