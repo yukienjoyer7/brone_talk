@@ -9,6 +9,7 @@ import yaml
 
 from brone_talk import expressions as expr
 from brone_talk import messages
+from brone_talk.engine.grounding import grounding_problems
 from brone_talk.engine.llm import CHAT_PROMPT, SYSTEM_PROMPT
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +54,17 @@ class ChildPersonaGuardrails(unittest.TestCase):
                     _FORBIDDEN_PRONOUN_RE.search(ans),
                     f"smalltalk {row['id']} still contains formal pronoun: {ans!r}",
                 )
+
+    def test_grounding_allows_kak_and_kakak_address(self):
+        ctx = "[Profil UB] Kampus utama UB berada di Jalan Veteran, Kota Malang."
+        self.assertEqual(
+            grounding_problems("Kampus utama UB ada di Jalan Veteran, Kota Malang, Kak!", ctx, "Di mana UB?"),
+            [],
+        )
+        self.assertEqual(
+            grounding_problems("Halo Kakak! Bron siap bantu cerita soal UB.", "", "hai bron"),
+            [],
+        )
 
 
 if __name__ == "__main__":

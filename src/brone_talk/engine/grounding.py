@@ -7,7 +7,10 @@ import re
 
 from brone_talk.engine.util import norm_text
 
-_GROUND_ALLOW = {"bron", "brone", "ub", "universitas", "brawijaya", "maaf", "indonesia", "malang", "jawa", "timur"}
+_GROUND_ALLOW = {
+    "bron", "brone", "ub", "universitas", "brawijaya", "maaf",
+    "indonesia", "malang", "jawa", "timur", "kak", "kakak",
+}
 
 def _digits(s: str) -> str:
     return re.sub(r"\D", "", s)
