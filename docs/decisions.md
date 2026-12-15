@@ -255,3 +255,26 @@ validasi respons dan penanganan kesalahan yang kini ditutup di `engine/llm.py` d
   30 kata / 2 kalimat pada batas kalimat/kata sebelum TTS (`LLM-J-13`, `LLM-J-14`, `LLM-P-05`), dengan
   penanda `rec["trimmed"] = True` di log giliran.
 - Unit test baru ditambahkan di `tests/test_llm_contract.py` (6 kasus).
+
+## Persona robot anak kecil usia 8-10 tahun berbasis literatur HRI (15 Des 2026)
+
+Sebelumnya nada bicara Bron terasa terlalu dewasa/korporat (mis. `siapa-kamu`: *"Saya diciptakan untuk
+melayani Anda..."*; `messages.py`: *"Maaf, layanan percakapan Bron sedang bermasalah."*). Perubahan ini
+memetakan 4 literatur HRI langsung ke kode dan KB:
+
+- **Persona anak ~8-10 tahun yang ramah & kalimat singkat** (Beik Mohammadi dkk., ICRA 2019 — NICO):
+  persona anak yang *socially engaged* meningkatkan *Likability* (4,21 vs 3,87; p=0,03), *Animacy*
+  (3,51 vs 3,12; p=0,01), dan emosi senang pengguna (0,30 vs 0,14; p=0,05) tanpa menurunkan persepsi
+  kecerdasan; kalimat singkat juga membuat penutur membalas lebih singkat sehingga mengurangi galat STT.
+  Diterapkan di `expressions.py` (`PROMPT_GUIDE`) dan `engine/llm.py` (`SYSTEM_PROMPT` & `CHAT_PROMPT`).
+- **Framing teman pembelajar, bukan mesin korporat** (Vogt dkk., Frontiers in Human Neuroscience 2017):
+  menghapus seluruh kata ganti formal `"Saya"`/`"Anda"`/`"kami"` di `messages.py` dan 16 FAQ identitas/formal
+  di `kb/knowledge.yaml` -> `kb/faq.jsonl`, menggantinya dengan `"Bron"` + `"Kakak"`/`"Kak"` dan nada
+  pembelajar ceria (total kata 16 FAQ turun 13,1%: 427 -> 371 kata).
+- **Pemulihan error hangat dengan langkah konkret** (Mirnig dkk., Frontiers in Robotics and AI 2017 —
+  *Pratfall Effect*): seluruh pesan galat/penolakan di `messages.py` diganti permintaan maaf hangat khas
+  anak kecil disertai aksi jelas (mis. minta ulang pelan-pelan atau cek `www.ub.ac.id`).
+- **Kunci keakuratan fakta ("cuteness is a double-edged sword")** (Yu dkk., Frontiers in Psychology 2022):
+  risiko kegagalan layanan memoderasi negatif dampak kelucuan (beta=-0,249; p<0,01). Karena itu FAQ tetap
+  statis (tidak lewat LLM saat runtime), tanpa bahasa bayi yang merusak pelafalan Piper D21, dan 100% angka,
+  nama, serta URL diverifikasi tidak berubah. Guardrail otomatis ditambahkan di `tests/test_persona.py`.
