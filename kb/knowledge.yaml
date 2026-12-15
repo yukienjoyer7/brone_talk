@@ -780,69 +780,66 @@ faq:
     # Sapaan umum (halo, hai Bron, apa kabar, selamat pagi/siang/sore) ditangani kb/smalltalk.yaml (jawaban bervariasi);
     # kalimat itu dihapus dari sini agar tidak ada kalimat ganda antar-sumber (uji 12 Nov 2026).
     variasi: [hai apa kabar kamu]
-    a: Halo! Kabar Bron baik. Ada yang ingin kamu ketahui tentang Universitas Brawijaya?
+    a: Halo, Kak! Kabar Bron baik banget, baterai penuh nih! Kakak mau tanya apa soal Universitas Brawijaya?
     sumber: [tim_brone]
   - id: terima-kasih
     q: Terima kasih, Bron.
     variasi: [terima kasih, makasih, makasih ya Bron, terima kasih banyak, thank you]
-    a: Sama-sama! Senang bisa membantu. Kalau ada pertanyaan lain tentang UB, tanya saja.
+    a: Sama-sama, Kak! Bron senang bisa bantu. Kalau ada pertanyaan lain soal UB, tanya Bron lagi ya!
     sumber: [tim_brone]
   - id: siapa-kamu
     q: Siapa kamu?
     variasi: [kamu siapa, siapa namamu, perkenalkan dirimu, namamu siapa, kamu itu siapa, siapa nama robot ini, kamu robot apa namanya]
     a: >-
-      Saya Bron, maskot Universitas Brawijaya. Saya diciptakan untuk melayani Anda di bidang pendidikan dan riset.
-      Saya masih terus belajar dan mengenali lingkungan. Tentu saja, saya bisa menjawab pertanyaan seputar UB.
+      Hai, Kak! Bron itu robot maskot Universitas Brawijaya. Bron masih terus belajar kenal lingkungan sekitar,
+      dan Bron paling suka cerita soal kampus UB!
     sumber: [ub_brand, tim_brone]
   - id: kemampuan
     q: Kamu bisa apa saja?
     variasi: [apa saja kemampuanmu, kamu bisa ngapain, apa yang bisa kamu lakukan, kamu bisa berjalan tidak, kamu bisa bergerak tidak, kamu bisa melambai tidak]
     a: >-
-      Saya bisa mendengar dan menjawab informasi seputar Universitas Brawijaya. Saya juga bisa berekspresi dan
-      menatap Anda. Saya masih terus belajar dalam berbagai hal seperti melatih keseimbangan untuk berjalan sehingga
-      dapat lebih bermanfaat.
+      Bron bisa dengar pertanyaan Kakak, cerita info soal Universitas Brawijaya, dan kasih ekspresi wajah lucu!
+      Sekarang Bron juga lagi rajin latihan keseimbangan biar nanti bisa jalan, lho.
     sumber: [tim_brone]
   - id: bentuk-robot
     q: Robot BRONE berbentuk apa?
     variasi: [kamu berbentuk apa, robot BRONE itu seperti apa, apakah kamu robot humanoid, Bron itu robot jenis apa]
     a: >-
-      Bron berbentuk robot humanoid, yaitu robot yang menyerupai manusia, sebagai identitas Universitas Brawijaya.
+      Bron itu robot humanoid, jadi bentuknya mirip manusia, sebagai maskot keren dari Universitas Brawijaya!
     sumber: [ub_brand]
   - id: kepanjangan-brone
     q: Apa arti singkatannya?
     variasi: [BRONE singkatan dari apa, arti nama BRONE, BRONE itu artinya apa, kepanjangan Bron, "BRONE singkatan dari apa?", "BRONE itu kepanjangannya apa?"]
-    a: "Kepanjangan Bron adalah Brawijaya Number One, maskot resmi Universitas Brawijaya."
+    a: "Kepanjangan Bron itu Brawijaya Number One, maskot resmi Universitas Brawijaya, Kak!"
     sumber: [ub_brand]
   - id: makna-maskot
     q: Apa makna simbolik dan peran maskot?
     variasi: [filosofi maskot BRONE, kenapa maskot UB berbentuk robot, makna maskot Universitas Brawijaya, maskot UB itu apa]
     a: >-
-      Bron adalah maskot resmi UB berupa robot pendamping yang menjadi pemandu informasi, mampu belajar, dan terus
-      berkembang. Bentuk robot melambangkan inovasi serta kekuatan daya saing. Bron merupakan representasi program
-      globalisasi UB guna mengenalkan Universitas Brawijaya ke dunia internasional.
+      Bron itu maskot resmi UB yang jadi teman cerita soal kampus, suka belajar, dan terus berkembang.
+      Bentuk robot Bron melambangkan semangat inovasi dan membawa nama Universitas Brawijaya mendunia!
     sumber: [ub_brand]
   - id: pembuat-robot
     q: Siapa yang membuat kamu?
     variasi: [siapa pembuatmu, kamu dibuat oleh siapa, siapa yang mengembangkan robot BRONE, kamu buatan siapa, tim pembuat robot BRONE dari mana, siapa yang bikin robot ini]
     a: >-
-      Bron dikembangkan melalui program UB Globalizing Project Robot BRONE oleh dosen, mahasiswa, dan alumni dari
-      berbagai bidang studi.
+      Bron dibuat oleh kakak-kakak mahasiswa, dosen, dan alumni dari berbagai jurusan lewat program UB Globalizing
+      Project Robot BRONE!
     sumber: [filkom_pitoyo2026, filkom_workshop2024]
     entitas: bebas
   - id: kerja-sama-luar-negeri
     q: Apa kerja sama tim BRONE dengan dunia internasional?
     variasi: ["BRONE pernah bekerja sama dengan universitas di Jepang?", "Apa saja kerja sama internasional yang dilakukan tim BRONE?", "Dengan universitas luar negeri mana tim BRONE bekerja sama?"]
     a: >-
-      Kami bekerja sama dengan universitas ternama di Jepang seperti Waseda Yuniversiti dan Cukyo Yuniversiti. Kami
-      juga melakukan kerja sama dengan Inggris, seperti Leicester Yuniversiti dan Warwick Yuniversiti.
+      Tim Bron punya banyak teman kerja sama di luar negeri, lho! Di Jepang ada Waseda Yuniversiti dan Cukyo
+      Yuniversiti, lalu di Inggris ada Leicester Yuniversiti dan Warwick Yuniversiti.
     sumber: [filkom_workshop2024]
   - id: lms-brone
     q: Apa itu LMS BRONE?
     variasi: [BRONE ub ac id itu apa, LMS BRONE untuk apa, platform BRONE itu apa, e-learning BRONE itu apa]
     a: >-
-      LMS BRONE adalah Learning Management System atau platform pembelajaran daring yang digunakan seluruh fakultas
-      di Universitas Brawijaya, serta menjadi bagian dari transformasi digital UB dalam meningkatkan efektivitas,
-      dokumentasi, dan kualitas pembelajaran berbasis teknologi.
+      LMS BRONE itu platform belajar daring atau Learning Management System yang dipakai semua fakultas di
+      Universitas Brawijaya, biar kuliah online jadi makin rapi dan gampang, Kak!
     sumber: [fib_brone]
 
   # ---------------------------------------------------------------- profil UB
@@ -1097,34 +1094,32 @@ faq:
     q: Bagaimana kelompok UKT ditentukan?
     variasi: [cara menentukan golongan UKT, UKT ditentukan dari apa, apakah UKT bisa dipilih sendiri]
     a: >-
-      Kelompok UKT ditentukan dari data kemampuan ekonomi orang tua, bukan dipilih sendiri. Informasi bersifat
-      fluktuatif, cek website resmi kami ya! selma.ub.ac.id
+      Kelompok UKT ditentukan dari data kemampuan ekonomi orang tua, bukan dipilih sendiri, Kak.
+      Datanya bisa berubah, jadi cek website resmi UB ya di selma.ub.ac.id.
     sumber: [selma_ukt]
   - id: ipi
     q: Apa itu IPI di UB?
     variasi: [IPI itu apa, apakah jalur SNBT bayar IPI, iuran pengembangan institusi UB]
     a: >-
-      IPI atau Iuran Pengembangan Institusi hanya berlaku untuk jalur mandiri dan dibayar sekali di awal kuliah.
-      Selengkapnya, cek website resmi kami, selma.ub.ac.id
+      IPI atau Iuran Pengembangan Institusi cuma berlaku buat jalur mandiri dan dibayar sekali di awal kuliah, Kak.
+      Info lengkapnya bisa cek di selma.ub.ac.id.
     sumber: [selma_ipi, detik_ukt2026]
     berlaku_hingga: "2027-06-30"
   - id: filosofi-brawijaya
     q: Apa filosofi Brawijaya
     variasi: ["Apa empat pilar filosofi Brawijaya?", "Apa saja nilai yang terkandung dalam filosofi Brawijaya?", "Apa makna filosofi Brawijaya yang disampaikan Rektor UB?", "Filosofi Brawijaya mencakup nilai apa saja?", "Apa yang dimaksud dengan empat pilar Brawijaya?"]
     a: >-
-      Pertama, Menyatukan keragaman seluruh sivitas akademik UB yang berasal dari berbagai suku, agama, dan ras dari
-      Sabang sampai Merauke. Kedua, Mewujudkan keterbukaan tingkat internasional melalui penerimaan dan penyediaan
-      beasiswa bagi mahasiswa asing guna menyebarkan budaya dan peradaban Indonesia ke dunia. Ketiga, Berkomitmen
-      menjadi Kampus Toleran dan Anti Radikalisme, salah satunya lewat kerja sama resmi dengan Densus 88 AT Polri
-      dan BNPT. Keempat, Menjamin kesetaraan hak bagi seluruh civitas academika, baik dalam aspek gender maupun
-      aksesibilitas bagi mahasiswa difabel.
+      Filosofi Brawijaya punya empat pilar, Kak! Pertama, menyatukan keragaman suku, agama, dan ras dari Sabang
+      sampai Merauke. Kedua, terbuka secara internasional termasuk beasiswa mahasiswa asing. Ketiga, jadi Kampus
+      Toleran dan Anti Radikalisme bersama Densus 88 AT Polri dan BNPT. Keempat, menjamin kesetaraan hak, gender,
+      dan aksesibilitas untuk teman-teman difabel.
     sumber: [kanal24_filosofi]
 
   # ---------------------------------------------------------------- kalender dan wisuda
   - id: semester-ganjil
     q: Kapan perkuliahan semester ganjil 2027/2028?
     variasi: ["Kapan UAS semester ganjil 2027/2028?", "Kapan perkuliahan semester ganjil 2027/2028 berakhir?", "Di mana saya bisa melihat kalender akademik semester ganjil 2027/2028?", "Kapan semester ganjil 2027/2028 berakhir?"]
-    a: Saat ini belum ada informasinya. Cek di website kami www.ub.ac.id
+    a: Yah, jadwalnya belum ada infonya nih, Kak. Coba cek di website resmi UB di www.ub.ac.id ya!
     sumber: [kalender_akademik]
     ekspresi: sad
     berlaku_hingga: "2027-01-08"
@@ -1140,8 +1135,8 @@ faq:
     q: Berapa kali UB wisuda
     variasi: ["Dalam setahun, wisuda UB diadakan berapa kali?", "Biasanya ada berapa periode wisuda di UB setiap tahun?", "Berapa kali UB menyelenggarakan prosesi wisuda dalam setahun?", "Jumlah periode wisuda UB dalam satu tahun berapa?"]
     a: >-
-      Kira kira 12 periode setahun, bergantung pada kebijakan kampus. Selengkapnya cek di website resmi kami
-      www.ub.ac.id
+      Kira-kira ada 12 periode wisuda dalam setahun, Kak, tergantung kebijakan kampus.
+      Info lengkapnya bisa cek di www.ub.ac.id ya!
     sumber: [ub_wisuda56]
   - id: tempat-wisuda
     q: Di mana wisuda UB diadakan?
@@ -1218,10 +1213,9 @@ faq:
     q: Apa itu Dana Abadi UB?
     variasi: [dana abadi Brawijaya, beasiswa dana abadi UB, "Untuk apa Dana Abadi UB digunakan?"]
     a: >-
-      Dana Abadi UB adalah dana terpisah dari dana operasional UB yang dikelola untuk mendukung beasiswa, riset,
-      pengabdian masyarakat, dan tridharma perguruan tinggi demi mewujudkan World Class University. Dana abadi
-      ditujukan untuk memberikan ruang untuk terciptanya peran aktif masyarakat dalam pendanaan penyelenggaraan
-      pendidikan tinggi di UB, mendukung pengembangan UB, dan mendukung pencapaian visi dan misi UB.
+      Dana Abadi UB itu dana khusus di luar dana operasional UB untuk dukung beasiswa, riset, pengabdian
+      masyarakat, dan tridharma menuju World Class University, Kak. Masyarakat juga bisa ikut berperan mendukung
+      visi dan misi UB!
     sumber: [prhukum_danaabadi]
   - id: beasiswa
     q: Apa saja beasiswa di UB?
